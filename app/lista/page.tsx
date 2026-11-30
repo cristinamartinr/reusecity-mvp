@@ -266,7 +266,7 @@ function ListaContent() {
 
   return (
     <main style={styles.main}>
-      <Link href="/" style={styles.back}>
+      <Link href="/" className="back-link">
         ← Volver
       </Link>
 
@@ -387,7 +387,7 @@ function ListaContent() {
 function ListaFallback() {
   return (
     <main style={styles.main}>
-      <Link href="/" style={styles.back}>
+      <Link href="/" className="back-link">
         ← Volver
       </Link>
       <h1 style={styles.h1}>Lista</h1>
@@ -410,12 +410,6 @@ const styles: Record<string, React.CSSProperties> = {
     margin: "0 auto",
     padding: "48px 16px",
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-  },
-  back: {
-    textDecoration: "none",
-    display: "inline-block",
-    marginBottom: 16,
-    color: "inherit",
   },
   h1: {
     marginTop: 0,

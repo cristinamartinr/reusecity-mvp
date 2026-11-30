@@ -1,182 +1,496 @@
-# Testing – ReUseCity MVP
+# Testing — ReUseCity
 
-Este documento recoge los escenarios de prueba del MVP y los resultados obtenidos durante la fase de validación.
-
----
-
-## Objetivo de las pruebas
-
-Validar que el MVP permite:
-
-- Publicar avisos de forma rápida y sin fricción
-- Detectar automáticamente la ubicación cuando es posible
-- Consultar objetos cercanos de forma clara
-- Gestionar alertas por zona de interés
-
-Las pruebas se han centrado en escenarios reales de uso en entorno urbano.
+Este documento recoge los escenarios de prueba y los resultados
+obtenidos durante las distintas fases de desarrollo de ReUseCity,
+desde el MVP inicial hasta la PEC3 del Trabajo de Fin de Grado (TFG).
 
 ---
 
-## Pruebas funcionales
+## 1. Objetivo de las pruebas
 
-### Creación de avisos
+Las pruebas realizadas tienen como finalidad comprobar el correcto
+funcionamiento de las funcionalidades desarrolladas y detectar
+posibles incidencias técnicas y de usabilidad.
 
-| Escenario | Resultado |
-| --------- | --------- |
-| Crear aviso con foto + ubicación | ✅ OK |
-| Crear aviso solo con foto | ✅ OK |
-| Crear aviso sin foto | ✅ OK |
-| Crear aviso sin coordenadas | ✅ OK |
+Los principales objetivos son:
 
-- **Crear aviso con foto + ubicación** → Se publica correctamente y aparece en lista, mapa y alertas
-- **Crear aviso solo con foto** → Flujo rápido y sin fricción
-- **Crear aviso sin foto** → Se muestra correctamente el fallback visual
-- **Crear aviso sin coordenadas** → No aparece en mapa ni alertas, comportamiento esperado
+- Validar el proceso de publicación de avisos.
+- Comprobar los mecanismos de obtención de la ubicación.
+- Verificar el procesamiento y almacenamiento de fotografías.
+- Comprobar la visualización de objetos en mapa y listado.
+- Validar la gestión del ciclo de vida de los avisos.
+- Comprobar la persistencia de las zonas de alerta.
+- Validar el funcionamiento de las notificaciones Web Push.
+- Comprobar la navegación y la coherencia visual de la interfaz.
+- Identificar limitaciones y oportunidades de mejora.
 
-### Procesamiento de imágenes
+Las pruebas se organizan según la fase de desarrollo en la que
+se han realizado.
 
-| Escenario | Resultado |
-| --------- | --------- |
-| Subida de imagen JPG | ✅ OK |
-| Subida de imagen HEIC | ✅ OK |
-| Extracción de coordenadas EXIF | ✅ OK |
-| Imagen sin metadatos | ✅ OK |
+### Clasificación de resultados
 
-- **JPG** → OK
-- **HEIC** → Se convierte automáticamente a JPG antes de almacenarse
-- **EXIF** → Se detecta la ubicación automáticamente cuando está disponible
-- **Sin metadatos** → No rompe el flujo, el usuario puede continuar manualmente
-
-### Visualización
-
-| Escenario | Resultado |
-| --------- | --------- |
-| Lista ordenada por cercanía | ✅ OK |
-| Distancias correctas | ✅ OK |
-| Mapa muestra avisos con coordenadas | ✅ OK |
-| Avisos sin coordenadas no aparecen en mapa | ✅ OK |
-
-### Estados de avisos
-
-| Escenario | Resultado |
-| --------- | --------- |
-| Aviso expirado no aparece | ✅ OK |
-| Aviso con estado REMOVED no aparece | ✅ OK |
-| Botón "Ya no está" actualiza estado | ✅ OK |
-
-### Alertas por zona
-
-| Escenario | Resultado |
-| --------- | --------- |
-| Creación de zona | ✅ OK |
-| Cálculo de avisos dentro de 300 m | ✅ OK |
-| Avisos cercanos ordenados por distancia | ✅ OK |
+| Resultado | Descripción |
+| --- | --- |
+| Correcto | El comportamiento observado coincide con el esperado. |
+| Parcial | La funcionalidad presenta alguna limitación o incompatibilidad. |
+| Incorrecto | El comportamiento observado no coincide con el esperado. |
+| Pendiente | La prueba todavía no se ha realizado o validado. |
 
 ---
 
-## Dataset de pruebas
+## 2. Pruebas del MVP inicial — Proyecto 3
 
-Se han utilizado dos tipos de datos:
+Las siguientes pruebas corresponden a la versión inicial del MVP.
 
-### Datos reales ajustados
+Se conservan como histórico del desarrollo, aunque algunos de los
+requisitos funcionales han evolucionado durante el TFG.
 
-Distribuidos en distintas zonas para simular uso real:
+### 2.1. Creación de avisos
 
-- San Juan de Aznalfarache (cluster cercano para pruebas de proximidad)
-- Tomares
-- Mairena del Aljarafe
-- Gelves
-- Triana y Los Remedios
+| Escenario | Resultado |
+| --- | --- |
+| Crear aviso con foto y ubicación | Correcto |
+| Crear aviso solo con foto | Correcto |
+| Crear aviso sin foto | Correcto |
+| Crear aviso sin coordenadas | Correcto |
 
-Estos datos permiten validar:
+- Los avisos con fotografía y ubicación se publicaban correctamente
+  y aparecían en lista, mapa y alertas.
+- Los avisos sin fotografía mostraban una imagen alternativa.
+- Los avisos sin coordenadas no aparecían en mapa ni alertas.
 
-- Agrupación de avisos cercanos
-- Separación entre zonas
-- Funcionamiento de alertas
+En esta fase, la fotografía y la ubicación eran campos opcionales.
 
-### Edge cases
+Este comportamiento se ha modificado posteriormente en la PEC3.
 
-Se han creado avisos específicos:
+### 2.2. Procesamiento de imágenes
+
+| Escenario | Resultado |
+| --- | --- |
+| Subida de imagen JPG | Correcto |
+| Subida de imagen HEIC | Correcto |
+| Extracción de coordenadas EXIF | Correcto |
+| Imagen sin metadatos | Correcto |
+
+Las imágenes HEIC utilizadas durante estas pruebas se convertían
+a JPG antes de almacenarse.
+
+Cuando la imagen contenía coordenadas GPS, la aplicación podía
+obtener automáticamente la ubicación.
+
+La ausencia de metadatos no impedía continuar con el proceso.
+
+### 2.3. Visualización
+
+| Escenario | Resultado |
+| --- | --- |
+| Lista ordenada por cercanía | Correcto |
+| Cálculo de distancias | Correcto |
+| Visualización de avisos con coordenadas en mapa | Correcto |
+| Exclusión de avisos sin coordenadas del mapa | Correcto |
+
+### 2.4. Estados de avisos
+
+| Escenario | Resultado |
+| --- | --- |
+| Aviso caducado no aparece | Correcto |
+| Aviso con estado REMOVED no aparece | Correcto |
+| Botón "Ya no está" actualiza el estado | Correcto |
+
+### 2.5. Alertas por zona
+
+| Escenario | Resultado |
+| --- | --- |
+| Creación de zona de interés | Correcto |
+| Cálculo de avisos dentro de 300 metros | Correcto |
+| Ordenación de avisos cercanos por distancia | Correcto |
+
+En esta fase, las zonas de alerta se almacenaban localmente
+mediante localStorage.
+
+---
+
+## 3. Datos de prueba
+
+Durante el desarrollo del MVP se han utilizado diferentes conjuntos
+de datos para comprobar el comportamiento de la aplicación.
+
+### 3.1. Datos geolocalizados
+
+Se han utilizado avisos distribuidos en diferentes zonas:
+
+- San Juan de Aznalfarache.
+- Tomares.
+- Mairena del Aljarafe.
+- Gelves.
+- Triana.
+- Los Remedios.
+
+Estos datos han permitido comprobar:
+
+- Agrupación de avisos cercanos.
+- Separación entre distintas zonas geográficas.
+- Cálculo de distancias.
+- Ordenación por proximidad.
+- Funcionamiento de las alertas por zona.
+
+### 3.2. Casos límite
+
+Durante el desarrollo inicial se crearon avisos específicos:
 
 - `test - sin foto`
 - `test - sin coordenadas`
 - `test - expirado`
 - `test - removed`
 
-Estos casos permiten validar el comportamiento del sistema en situaciones límite.
+Estos casos permitieron comprobar el comportamiento de la
+aplicación ante diferentes situaciones.
+
+Algunos de estos avisos corresponden a requisitos anteriores
+a la PEC3 y no pueden reproducirse mediante el formulario actual,
+debido a la incorporación de campos obligatorios.
+
+### 3.3. Disponibilidad de los datos
+
+La incorporación de la caducidad automática implica que los
+avisos disponibles pueden variar según el momento en el que
+se acceda a la aplicación.
+
+Por este motivo, determinadas pruebas pueden requerir la creación
+de nuevos avisos de prueba.
 
 ---
 
-## Test con usuarios
+## 4. Pruebas funcionales — TFG PEC2
 
-### Escenarios propuestos
+Durante la PEC2 se han realizado pruebas relacionadas con la
+evolución funcional y técnica de ReUseCity.
 
-1. Encontrar un objeto cercano
-2. Publicar un objeto
-3. Consultar avisos en una zona guardada
+### 4.1. Caducidad automática
 
-### Resultados
+Se ha comprobado el funcionamiento del periodo de vigencia de
+los avisos y la actualización automática de su estado.
 
-#### Perfil 1 – Usuario no técnico
+| Comprobación | Resultado |
+| --- | --- |
+| Asignación de una fecha de caducidad al publicar | Correcto |
+| Actualización automática del estado a EXPIRED | Correcto |
+| Exclusión de avisos caducados de la visualización | Correcto |
+
+La caducidad se gestiona mediante tareas programadas en Supabase.
+
+### 4.2. Autenticación y persistencia de alertas
+
+| Comprobación | Resultado |
+| --- | --- |
+| Identificación mediante autenticación anónima | Correcto |
+| Creación de una zona de alerta | Correcto |
+| Almacenamiento de zonas en Supabase | Correcto |
+| Recuperación de zonas almacenadas | Correcto |
+
+La persistencia de las zonas de alerta sustituye al mecanismo
+de almacenamiento local utilizado durante el MVP inicial.
+
+### 4.3. Notificaciones Web Push
+
+| Comprobación | Resultado |
+| --- | --- |
+| Solicitud de permisos de notificación | Correcto |
+| Creación de una suscripción Web Push | Correcto |
+| Funcionamiento de las rutas API de prueba | Correcto |
+| Envío y recepción de notificaciones de prueba | Correcto |
+| Procesamiento automático de notificaciones pendientes | Correcto |
+
+La recepción de notificaciones depende de la compatibilidad
+del navegador y de los permisos concedidos por el usuario.
+
+---
+
+## 5. Pruebas funcionales — TFG PEC3
+
+Durante la PEC3 se han realizado pruebas centradas principalmente
+en las mejoras de experiencia de usuario, navegación y publicación
+de avisos.
+
+### 5.1. Navegación y pantalla Explorar
+
+| Comprobación | Resultado |
+| --- | --- |
+| Acceso a Explorar desde la navegación inferior | Correcto |
+| Acceso a Publicar desde la navegación inferior | Correcto |
+| Acceso a Alertas desde la navegación inferior | Correcto |
+| Acceso al mapa desde Explorar | Correcto |
+| Acceso al listado desde Explorar | Correcto |
+| Visualización de avisos recientes | Correcto |
+| Consulta del detalle de un objeto | Correcto |
+
+### 5.2. Publicación de avisos
+
+| Comprobación | Resultado |
+| --- | --- |
+| Publicación con fotografía y ubicación | Correcto |
+| Validación de fotografía obligatoria | Correcto |
+| Validación de ubicación obligatoria | Correcto |
+| Publicación sin título | Correcto |
+| Publicación sin descripción | Correcto |
+| Previsualización de la fotografía | Correcto |
+
+A diferencia del MVP inicial, la fotografía y la ubicación
+son requisitos obligatorios para publicar un aviso.
+
+El título y la descripción se mantienen como campos opcionales
+para reducir la fricción durante la publicación.
+
+### 5.3. Obtención de la ubicación
+
+| Comprobación | Resultado |
+| --- | --- |
+| Extracción de coordenadas GPS mediante EXIF | Correcto |
+| Obtención de ubicación mediante el navegador | Correcto |
+| Selección manual de ubicación sobre el mapa | Correcto |
+
+La aplicación ofrece diferentes mecanismos para establecer
+la ubicación del objeto.
+
+La disponibilidad de coordenadas EXIF depende de los metadatos
+presentes en la fotografía seleccionada.
+
+La geolocalización del navegador depende de los permisos
+concedidos por el usuario.
+
+### 5.4. Procesamiento de imágenes
+
+| Comprobación | Resultado |
+| --- | --- |
+| Selección y procesamiento de imágenes JPG | Correcto |
+| Conversión de imágenes HEIC a JPG | Parcial |
+| Procesamiento de imágenes sin coordenadas EXIF | Correcto |
+| Eliminación de metadatos originales de la imagen procesada | Correcto |
+
+Durante las pruebas se han identificado limitaciones de
+compatibilidad con determinadas imágenes HEIC.
+
+Por este motivo, el resultado de esta funcionalidad se considera
+parcial y se mantiene como aspecto susceptible de mejora.
+
+La ausencia de coordenadas EXIF no impide publicar un aviso,
+siempre que el usuario establezca la ubicación mediante alguno
+de los mecanismos alternativos disponibles.
+
+### 5.5. Comportamiento del mapa
+
+| Comprobación | Resultado |
+| --- | --- |
+| Visualización de avisos geolocalizados | Correcto |
+| Comportamiento del mapa al cambiar su tamaño | Correcto |
+| Selección de ubicación mediante mapa interactivo | Correcto |
+
+Durante el desarrollo se detectó un comportamiento no deseado
+del mapa al modificar su tamaño.
+
+Se aplicaron cambios en el componente MapClient y se realizaron
+nuevas comprobaciones visuales.
+
+### 5.6. Coherencia visual y navegación
+
+Se ha revisado la presentación de los enlaces de navegación
+en las diferentes pantallas de la aplicación.
+
+| Pantalla | Elemento comprobado | Resultado |
+| --- | --- | --- |
+| Mapa | Volver | Correcto |
+| Lista | Volver | Correcto |
+| Alertas | Volver | Correcto |
+| Normas y privacidad | Volver | Correcto |
+| Publicar | Volver a explorar | Correcto |
+| Detalle del objeto | Lista y Mapa | Correcto |
+
+Se ha centralizado el estilo de estos enlaces mediante una
+clase CSS común.
+
+La comprobación visual realizada el 30/11/2026 confirma
+la coherencia de los enlaces en las pantallas revisadas.
+
+También se ha incorporado un indicador visual de foco para
+facilitar la navegación mediante teclado.
+
+### 5.7. Compilación de producción
+
+Comando utilizado:
+
+    npm run build
+
+Fecha de la comprobación: 30/11/2026.
+
+Versión de Next.js: 16.4.6.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Compilación de producción | Correcto |
+| Validación de TypeScript | Correcto |
+| Generación de páginas estáticas | Correcto |
+| Optimización de páginas | Correcto |
+
+Durante la compilación se mostraron los siguientes mensajes:
+
+    Couldn't load fs
+    Couldn't load zlib
+
+Estos mensajes no impidieron finalizar correctamente la
+compilación.
+
+Su origen exacto queda pendiente de revisión.
+
+---
+
+## 6. Primeras pruebas exploratorias con usuarios
+
+Durante el desarrollo del MVP inicial se realizaron pruebas
+exploratorias con dos perfiles de usuario.
+
+Estas pruebas permitieron obtener una primera valoración del
+flujo de publicación y de la interfaz.
+
+No constituyen la evaluación formal de experiencia de usuario
+prevista para las siguientes fases del TFG.
+
+### 6.1. Escenarios propuestos
+
+1. Encontrar un objeto cercano.
+2. Publicar un objeto.
+3. Consultar avisos en una zona guardada.
+
+### 6.2. Perfil 1 — Usuario no técnico
 
 | Campo | Valor |
-| --------- | --------- |
-| Edad | 52 |
+| --- | --- |
+| Edad | 52 años |
 | Contexto | Trabajo de campo (encuestas en calle) |
-| Escenario | Publicación de un objeto real junto a contenedor |
+| Escenario | Publicación de un objeto real junto a un contenedor |
 
-**Resultado:** Completó el flujo sin ayuda. Publicó el aviso correctamente. No reportó incidencias.
+**Resultado:** Completó el flujo de publicación sin ayuda.
+El aviso se publicó correctamente y no se reportaron incidencias.
 
-**Observaciones:** Percibe la app como intuitiva y sencilla. No hubo fricción en los pasos principales.
+**Observaciones:** Percibió la aplicación como intuitiva y sencilla.
+No se detectó fricción en los pasos principales del escenario
+realizado.
 
----
-
-#### Perfil 2 – Usuario técnico
+### 6.3. Perfil 2 — Usuario técnico
 
 | Campo | Valor |
-| --------- | --------- |
-| Edad | 45 |
+| --- | --- |
+| Edad | 45 años |
 | Perfil | Informática |
 | Escenario | Navegación general y revisión de interfaz |
 
-**Resultado:** Navegación completada correctamente. Identificó mejoras de UX.
+**Resultado:** Completó correctamente la navegación e identificó
+posibles mejoras de experiencia de usuario.
 
-**Observaciones:** El botón "Volver" tiene baja visibilidad y se confunde con texto. El botón principal ("Publicar") se percibe como visualmente dominante respecto al resto de la interfaz.
+**Observaciones:**
+
+- El enlace "Volver" presentaba poca visibilidad y podía
+  confundirse con texto.
+- El botón principal "Publicar" tenía una presencia visual
+  dominante respecto al resto de elementos de la interfaz.
+
+### 6.4. Observaciones generales
+
+Las primeras pruebas permitieron identificar los siguientes
+aspectos:
+
+- El flujo de publicación resultaba comprensible.
+- La fotografía facilitaba la identificación del objeto.
+- La relación entre mapa, lista y alertas era comprensible.
+- La opción de utilizar la ubicación podía pasar desapercibida.
+- Algunos elementos secundarios de navegación necesitaban
+  mayor visibilidad.
+
+Estas observaciones se han tenido en cuenta durante la evolución
+de la interfaz en la PEC3.
+
+### 6.5. Relación con las mejoras de la PEC3
+
+| Observación inicial | Mejora incorporada |
+| --- | --- |
+| Baja visibilidad del enlace Volver | Unificación de estilos y color de navegación |
+| Jerarquía visual mejorable | Rediseño de la pantalla Explorar |
+| Acceso a funcionalidades principales | Navegación inferior |
+| Visibilidad de la geolocalización | Rediseño del formulario de publicación |
+| Necesidad de simplificar la publicación | Priorización de fotografía y ubicación |
+
+La incorporación de estas mejoras no implica que su impacto
+sobre la experiencia de usuario haya sido validado formalmente.
 
 ---
 
-## Observaciones generales
+## 7. Validaciones pendientes
 
-### Facilidad de uso
+### 7.1. Evaluación de experiencia de usuario
 
-La publicación de avisos es rápida y comprensible, especialmente al priorizar la foto.
+Queda pendiente realizar una evaluación formal con usuarios
+sobre la versión evolucionada de ReUseCity.
 
-### Comprensión del flujo
+Se pretende analizar:
 
-Los usuarios entienden la relación entre mapa, lista y alertas.
+- Facilidad de aprendizaje.
+- Comprensión de la interfaz.
+- Facilidad de navegación.
+- Tiempo necesario para completar tareas.
+- Errores y dificultades durante la interacción.
+- Satisfacción de los usuarios.
 
-### Dudas detectadas
+### 7.2. Piloto de barrio
 
-La opción de usar la ubicación puede pasar desapercibida inicialmente.
+Se contempla la realización de un piloto en un entorno urbano
+real para observar el comportamiento de la aplicación y su
+posible contribución a la reutilización de objetos.
 
-### Mejoras sugeridas
+### 7.3. Evaluación de impacto
 
-Aumentar la visibilidad de la geolocalización y ajustar la jerarquía visual de algunos elementos secundarios.
+Queda pendiente la recogida de datos que permitan evaluar
+los indicadores de impacto definidos en el TFG.
+
+La retirada de un aviso no constituye por sí sola una evidencia
+de que el objeto haya sido efectivamente reutilizado.
+
+### 7.4. Pruebas de regresión en producción
+
+Tras el despliegue de la versión correspondiente a la PEC3
+se realizarán comprobaciones sobre:
+
+- Acceso a la aplicación.
+- Navegación entre pantallas.
+- Publicación de avisos.
+- Procesamiento de fotografías.
+- Obtención y selección de ubicación.
+- Visualización en mapa y listado.
+- Consulta del detalle de los objetos.
+- Gestión de alertas por zona.
+- Notificaciones Web Push.
+- Caducidad automática de avisos.
+
+Estado: pendiente del despliegue de la PEC3.
 
 ---
 
-## Conclusiones
+## 8. Conclusiones
 
-El sistema permite:
+Las pruebas realizadas durante las distintas fases del desarrollo
+han permitido comprobar el funcionamiento de las principales
+funcionalidades de ReUseCity.
 
-- ✅ Publicar avisos de forma rápida
-- ✅ Consultar objetos cercanos
-- ✅ Gestionar alertas por zona
+La evolución del MVP ha incorporado mecanismos de persistencia,
+autenticación anónima, caducidad automática y notificaciones,
+así como mejoras en la navegación y el proceso de publicación.
 
-Se valida que el flujo principal es comprensible tanto para usuarios no técnicos como para perfiles técnicos.
+Las comprobaciones realizadas durante la PEC3 muestran que
+las principales funcionalidades desarrolladas son operativas
+en los escenarios probados.
 
-Los usuarios técnicos identifican pequeñas mejoras de UX relacionadas con la visibilidad de elementos y la jerarquía visual, sin impacto en la funcionalidad principal.
+Se mantienen algunas limitaciones técnicas, especialmente
+relacionadas con la compatibilidad de determinados formatos
+de imagen.
 
-Se confirma que el MVP cumple los objetivos funcionales planteados para esta fase del proyecto.
-
-El sistema es estable y adecuado para validación con usuarios en entorno real.
+La evaluación formal de la experiencia de usuario, las pruebas
+en un entorno urbano real y la medición del impacto constituyen
+las siguientes fases de validación del proyecto.

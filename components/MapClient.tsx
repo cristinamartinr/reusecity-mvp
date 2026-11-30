@@ -25,6 +25,7 @@ type Props = {
   items: MapItem[];
   center: { lat: number; lng: number };
   userLocation?: { lat: number; lng: number } | null;
+  height?: number;
 };
 
 const userIcon = new L.Icon({
@@ -73,18 +74,23 @@ function RecenterMap({
 
   useEffect(() => {
     map.setView([center.lat, center.lng], hasUserLocation ? 15 : 13, {
-      animate: true,
+      animate: false,
     });
   }, [center, hasUserLocation, map]);
 
   return null;
 }
 
-export default function MapClient({ items, center, userLocation }: Props) {
+export default function MapClient({
+  items,
+  center,
+  userLocation,
+  height = 520,
+}: Props) {
   return (
     <div
       style={{
-        height: 520,
+        height,
         borderRadius: 16,
         overflow: "hidden",
         border: "1px solid #e5e5e5",

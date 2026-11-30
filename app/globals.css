@@ -25,6 +25,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  padding-bottom: 90px;
 }
 
 /*
@@ -54,4 +55,512 @@ button[style*="background: #111"] {
 .leaflet-div-icon {
   background: transparent;
   border: none;
+}
+
+/* =========================================================
+   PEC3 - Estilos comunes de navegación
+   ========================================================= */
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 22px;
+  color: #16803c;
+  font-size: 14px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.back-link:focus-visible {
+  outline: 2px solid #16803c;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* =========================================================
+   PEC3 - UX-01: navegación inferior
+   ========================================================= */
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  background: #ffffff;
+  border-top: 1px solid #e5e7eb;
+  padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+  z-index: 1000;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.05);
+}
+
+.bottom-nav__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 80px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bottom-nav__icon {
+  font-size: 23px;
+}
+
+.bottom-nav__item.active {
+  color: #16803c;
+  background: #ecfdf3;
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .bottom-nav {
+    max-width: 480px;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 1px solid #e5e7eb;
+    border-radius: 18px 18px 0 0;
+  }
+}
+
+/* =========================================================
+   PEC3 - UX-02: pantalla Explorar
+   ========================================================= */
+
+.explore-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 16px 36px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+}
+
+.explore-header {
+  margin-bottom: 28px;
+}
+
+.explore-brand {
+  display: inline-block;
+  color: #16803c;
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 14px;
+}
+
+.explore-header h1 {
+  font-size: clamp(25px, 5vw, 36px);
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+  margin: 0 0 10px;
+  color: #172b20;
+}
+
+.explore-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.explore-section {
+  margin-bottom: 32px;
+}
+
+.explore-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.explore-section-heading h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #172b20;
+}
+
+.explore-text-link {
+  color: #16803c;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.explore-empty {
+  padding: 28px 18px;
+  border-radius: 16px;
+  background: #f8faf9;
+  border: 1px solid #e2e8e5;
+  color: #64748b;
+  text-align: center;
+  font-size: 14px;
+}
+
+.explore-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.explore-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: white;
+  color: #172b20;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.explore-item-image,
+.explore-item-placeholder {
+  width: 92px;
+  height: 92px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.explore-item-image {
+  object-fit: cover;
+}
+
+.explore-item-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ecfdf3;
+  font-size: 30px;
+}
+
+.explore-item-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.explore-item-content strong {
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.explore-item-content span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.explore-item-content .explore-item-detail {
+  color: #16803c;
+  font-weight: 700;
+}
+
+.explore-footer {
+  padding: 20px 0;
+  border-top: 1px solid #e5e7eb;
+  text-align: center;
+}
+
+.explore-footer a {
+  color: #64748b;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .explore-page {
+    padding-top: 20px;
+  }
+
+  .explore-items {
+    grid-template-columns: 1fr;
+  }
+
+  .explore-section-heading h2 {
+    font-size: 18px;
+  }
+
+  .explore-item-image,
+  .explore-item-placeholder {
+    width: 84px;
+    height: 84px;
+  }
+}
+
+/* =========================================================
+   PEC3 - UX-03.1: formulario de publicación
+   ========================================================= */
+
+.publish-page {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+}
+
+.publish-header {
+  margin-bottom: 24px;
+}
+
+.publish-header h1 {
+  margin: 0 0 10px;
+  font-size: clamp(26px, 5vw, 34px);
+  color: #172b20;
+}
+
+.publish-header p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+.publish-card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 22px;
+  border: 1px solid #e5e7eb;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.publish-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.publish-section h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #172b20;
+}
+
+.publish-photo-picker {
+  display: block;
+  overflow: hidden;
+  border: 2px dashed #a7d7b8;
+  border-radius: 16px;
+  background: #f3fbf5;
+  cursor: pointer;
+}
+
+.publish-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.publish-photo-placeholder {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  color: #16803c;
+  text-align: center;
+}
+
+.publish-photo-icon {
+  font-size: 36px;
+}
+
+.publish-photo-placeholder small {
+  color: #64748b;
+}
+
+.publish-photo-preview {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  background: #f8faf9;
+}
+
+.publish-hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.publish-location-btn {
+  padding: 14px;
+  border: 1px solid #a7d7b8;
+  border-radius: 12px;
+  background: #f0fdf4;
+  color: #166534;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.publish-location-confirmed {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 14px;
+}
+
+.publish-location-confirmed small {
+  color: #475569;
+}
+
+.publish-label {
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.publish-input,
+.publish-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #171717;
+  font: inherit;
+}
+
+.publish-textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.publish-expiry {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+}
+
+.publish-submit {
+  width: 100%;
+  padding: 15px;
+  border: 0;
+  border-radius: 12px;
+  background: #16803c;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.publish-submit:disabled,
+.publish-location-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.publish-notice {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.publish-notice a {
+  color: #16803c;
+  text-decoration: underline;
+}
+
+.publish-message {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.publish-message-success {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.publish-message-info {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.publish-message-error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+@media (max-width: 640px) {
+  .publish-card {
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .publish-page {
+    padding-top: 20px;
+  }
+}
+
+/* =========================================================
+   PEC3 - UX-03.2: selección manual de ubicación
+   ========================================================= */
+
+.publish-map-btn {
+  padding: 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #334155;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.publish-map-btn:hover:not(:disabled) {
+  background: #f8fafc;
+}
+
+.publish-map-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.publish-map-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.location-picker-map {
+  width: 100%;
+  height: 280px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+}
+
+@media (max-width: 640px) {
+  .location-picker-map {
+    height: 250px;
+  }
 }

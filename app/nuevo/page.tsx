@@ -1,24 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import exifr from "exifr";
 import { supabase } from "@/lib/supabaseClient";
 
-type PhotoGps = {
-  latitude?: number;
-  longitude?: number;
+const LocationPicker = dynamic(
+  () => import("@/components/LocationPicker"),
+  { ssr: false }
+);
+
+type Coordinates = {
+  lat: number;
+  lng: number;
 };
 
-function isHeicFile(file: File) {
-  const name = file.name.toLowerCase();
+type LocationSource = "gps" | "exif" | "manual" | null;
+type MessageType = "success" | "error" | "info";
 
+function isHeicFile(file: File) {
   return (
     file.type === "image/heic" ||
     file.type === "image/heif" ||
-    name.endsWith(".heic") ||
-    name.endsWith(".heif")
+    /\.(heic|heif)$/i.test(file.name)
   );
 }
 
@@ -26,43 +32,45 @@ function roundCoordinate(value: number) {
   return Number(value.toFixed(4));
 }
 
-/**
- * Intenta leer coordenadas GPS desde los metadatos EXIF de la imagen original.
- * Se ejecuta antes de convertir HEIC, porque la conversión puede eliminar metadatos.
- */
-async function extractGpsFromPhoto(file: File) {
+function validCoordinates(coords: Coordinates) {
+  return (
+    Number.isFinite(coords.lat) &&
+    Number.isFinite(coords.lng) &&
+    coords.lat >= -90 &&
+    coords.lat <= 90 &&
+    coords.lng >= -180 &&
+    coords.lng <= 180
+  );
+}
+
+async function extractGpsFromPhoto(
+  file: File
+): Promise<Coordinates | null> {
   try {
-    const gps = (await exifr.gps(file)) as PhotoGps | undefined;
+    const gps = await exifr.gps(file);
 
     if (
       gps?.latitude == null ||
-      gps?.longitude == null ||
-      !Number.isFinite(gps.latitude) ||
-      !Number.isFinite(gps.longitude)
+      gps?.longitude == null
     ) {
       return null;
     }
 
-    return {
+    const coords = {
       lat: roundCoordinate(gps.latitude),
       lng: roundCoordinate(gps.longitude),
     };
+
+    return validCoordinates(coords) ? coords : null;
   } catch {
     return null;
   }
 }
 
-/**
- * Convierte HEIC/HEIF a JPG en cliente para asegurar compatibilidad.
- * Se importa dinámicamente para evitar errores de SSR/prerender.
- */
-async function normalizeImageFile(file: File) {
-  if (!isHeicFile(file)) {
-    return file;
-  }
+async function normalizeImageFile(file: File): Promise<File> {
+  if (!isHeicFile(file)) return file;
 
-  const heic2anyModule = await import("heic2any");
-  const heic2any = heic2anyModule.default;
+  const heic2any = (await import("heic2any")).default;
 
   const converted = await heic2any({
     blob: file,
@@ -70,14 +78,53 @@ async function normalizeImageFile(file: File) {
     quality: 0.9,
   });
 
-  const convertedBlob = Array.isArray(converted) ? converted[0] : converted;
+  const blob = Array.isArray(converted)
+    ? converted[0]
+    : converted;
 
   return new File(
-    [convertedBlob],
+    [blob],
     file.name.replace(/\.(heic|heif)$/i, ".jpg"),
     { type: "image/jpeg" }
   );
+}
 
+async function removeImageMetadata(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+
+  try {
+    const canvas = document.createElement("canvas");
+
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      throw new Error("No se pudo procesar la imagen");
+    }
+
+    context.drawImage(bitmap, 0, 0);
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (result) => {
+          if (result) resolve(result);
+          else reject(new Error("No se pudo generar la imagen"));
+        },
+        "image/jpeg",
+        0.85
+      );
+    });
+
+    return new File(
+      [blob],
+      file.name.replace(/\.[^.]+$/, "") + ".jpg",
+      { type: "image/jpeg" }
+    );
+  } finally {
+    bitmap.close();
+  }
 }
 
 export default function NuevoPage() {
@@ -85,303 +132,472 @@ export default function NuevoPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [lat, setLat] = useState("");
-  const [lng, setLng] = useState("");
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [processingPhoto, setProcessingPhoto] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
 
-  /**
-   * Obtiene la ubicación actual del usuario desde el navegador.
-   */
-  const handleLocation = () => {
-    if (!navigator.geolocation) {
-      alert("Tu navegador no soporta geolocalización");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
+
+  const [location, setLocation] = useState<Coordinates | null>(null);
+  const [locationSource, setLocationSource] =
+    useState<LocationSource>(null);
+
+  const [gettingLocation, setGettingLocation] = useState(false);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+
+  const [loading, setLoading] = useState(false);
+
+  const [message, setMessage] = useState<string | null>(null);
+  const [messageType, setMessageType] =
+    useState<MessageType>("info");
+
+  const photoRequestId = useRef(0);
+  const locationRef = useRef<Coordinates | null>(null);
+  const locationSourceRef = useRef<LocationSource>(null);
+  const submittingRef = useRef(false);
+
+  function updateLocation(
+    coords: Coordinates | null,
+    source: LocationSource
+  ) {
+    locationRef.current = coords;
+    locationSourceRef.current = source;
+
+    setLocation(coords);
+    setLocationSource(source);
+  }
+
+  function showMessage(
+    text: string,
+    type: MessageType = "info"
+  ) {
+    setMessage(text);
+    setMessageType(type);
+  }
+
+  useEffect(() => {
+    if (!photo) {
+      setPreviewUrl(null);
       return;
     }
+
+    const url = URL.createObjectURL(photo);
+    setPreviewUrl(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  function handleLocation() {
+    if (!navigator.geolocation) {
+      showMessage(
+        "Tu navegador no permite obtener la ubicación.",
+        "error"
+      );
+      return;
+    }
+
+    setGettingLocation(true);
+    setMessage(null);
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLat(roundCoordinate(pos.coords.latitude).toString());
-        setLng(roundCoordinate(pos.coords.longitude).toString());
-        setMsg("Ubicación actual añadida.");
+      (position) => {
+        const coords = {
+          lat: roundCoordinate(position.coords.latitude),
+          lng: roundCoordinate(position.coords.longitude),
+        };
+
+        if (!validCoordinates(coords)) {
+          setGettingLocation(false);
+          showMessage(
+            "No se ha podido obtener una ubicación válida.",
+            "error"
+          );
+          return;
+        }
+
+        updateLocation(coords, "gps");
+        setGettingLocation(false);
+
+        showMessage(
+          "Ubicación actual seleccionada.",
+          "success"
+        );
       },
       () => {
-        alert("No se pudo obtener la ubicación");
+        setGettingLocation(false);
+        showMessage(
+          "No se pudo obtener tu ubicación. Puedes seleccionarla manualmente en el mapa.",
+          "error"
+        );
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
       }
     );
-  };
+  }
 
-  /**
-   * Gestiona la foto seleccionada:
-   * - intenta extraer coordenadas GPS desde EXIF,
-   * - convierte HEIC/HEIF a JPG,
-   * - guarda el archivo final en estado para subirlo a Supabase Storage.
-   */
-  const handlePhotoChange = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const selectedFile = e.target.files?.[0] ?? null;
+  async function handlePhotoChange(
+    event: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const selectedFile = event.target.files?.[0];
 
-    if (!selectedFile) {
-      setPhoto(null);
-      return;
-    }
+    if (!selectedFile) return;
+
+    const requestId = ++photoRequestId.current;
 
     setProcessingPhoto(true);
-    setMsg(null);
+    setPhoto(null);
+    setPreviewUrl(null);
+    setMessage(null);
+
+    if (locationSourceRef.current === "exif") {
+      updateLocation(null, null);
+    }
+
+    event.target.value = "";
 
     try {
       const gps = await extractGpsFromPhoto(selectedFile);
 
-      if (gps) {
-        setLat(gps.lat.toString());
-        setLng(gps.lng.toString());
-      }
-
       const normalizedFile = await normalizeImageFile(selectedFile);
-      setPhoto(normalizedFile);
+      const cleanFile = await removeImageMetadata(normalizedFile);
 
-      if (gps && isHeicFile(selectedFile)) {
-        setMsg("Foto seleccionada. Imagen HEIC convertida a JPG y ubicación detectada.");
+      if (requestId !== photoRequestId.current) return;
+
+      setPhoto(cleanFile);
+
+      if (gps && !locationRef.current) {
+        updateLocation(gps, "exif");
+
+        showMessage(
+          "Fotografía añadida. Hemos detectado su ubicación.",
+          "success"
+        );
       } else if (gps) {
-        setMsg("Foto seleccionada. Ubicación detectada desde la imagen.");
-      } else if (isHeicFile(selectedFile)) {
-        setMsg("Foto seleccionada. Imagen HEIC convertida a JPG.");
+        showMessage(
+          "Fotografía añadida. Se mantiene la ubicación seleccionada.",
+          "success"
+        );
       } else {
-        setMsg("Foto seleccionada.");
+        showMessage(
+          "Fotografía añadida. Comprueba la ubicación del objeto.",
+          "info"
+        );
       }
     } catch {
-      setPhoto(null);
-      setMsg("No se pudo procesar la imagen. Prueba con JPG o PNG.");
-    } finally {
-      setProcessingPhoto(false);
-    }
-  };
+      if (requestId !== photoRequestId.current) return;
 
-  /**
-   * Crea el aviso en Supabase y sube la imagen a Storage si existe.
-   */
-  const handleSubmit = async () => {
-    if (!description.trim()) {
-      setMsg("Añade al menos una descripción.");
+      setPhoto(null);
+
+      showMessage(
+        "No se pudo procesar la fotografía. Prueba con JPG o PNG.",
+        "error"
+      );
+    } finally {
+      if (requestId === photoRequestId.current) {
+        setProcessingPhoto(false);
+      }
+    }
+  }
+
+  function handleManualLocation(coords: Coordinates) {
+    if (!validCoordinates(coords)) return;
+
+    updateLocation(coords, "manual");
+
+    showMessage(
+      "Ubicación confirmada en el mapa.",
+      "success"
+    );
+
+    setShowLocationPicker(false);
+  }
+
+  async function handleSubmit() {
+    if (
+      submittingRef.current ||
+      loading ||
+      processingPhoto ||
+      gettingLocation
+    ) {
       return;
     }
 
+    if (!photo) {
+      showMessage(
+        "Añade una fotografía del objeto.",
+        "error"
+      );
+      return;
+    }
+
+    const selectedLocation = locationRef.current;
+
+    if (
+      !selectedLocation ||
+      !validCoordinates(selectedLocation)
+    ) {
+      showMessage(
+        "Indica dónde se encuentra el objeto antes de publicar.",
+        "error"
+      );
+      return;
+    }
+
+    submittingRef.current = true;
     setLoading(true);
-    setMsg(null);
+    setMessage(null);
 
-    let photoUrl: string | null = null;
-
-    if (photo) {
-      const fileName = `items/${Date.now()}-${photo.name}`;
+    try {
+      const fileName = `items/${crypto.randomUUID()}-${photo.name}`;
 
       const { error: uploadError } = await supabase.storage
         .from("item-photos")
         .upload(fileName, photo);
 
       if (uploadError) {
-        setMsg("Error subiendo imagen: " + uploadError.message);
-        setLoading(false);
-        return;
+        throw new Error(
+          "No se pudo subir la fotografía: " + uploadError.message
+        );
       }
 
       const { data } = supabase.storage
         .from("item-photos")
         .getPublicUrl(fileName);
 
-      photoUrl = data.publicUrl;
-    }
+      const { error: insertError } = await supabase
+        .from("item_reports")
+        .insert([
+          {
+            title: title.trim() || null,
+            description: description.trim() || null,
+            photo_url: data.publicUrl,
+            lat: selectedLocation.lat,
+            lng: selectedLocation.lng,
+            status: "AVAILABLE",
+            created_at: new Date().toISOString(),
+            expires_at: new Date(
+              Date.now() + 24 * 60 * 60 * 1000
+            ).toISOString(),
+          },
+        ]);
 
-    const { error } = await supabase.from("item_reports").insert([
-      {
-        title,
-        description,
-        photo_url: photoUrl,
-        lat: lat ? Number(Number(lat).toFixed(4)) : null,
-        lng: lng ? Number(Number(lng).toFixed(4)) : null,
-        status: "AVAILABLE",
-        created_at: new Date().toISOString(),
-        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      },
-    ]);
+      if (insertError) {
+        throw new Error(
+          "No se pudo publicar el objeto: " + insertError.message
+        );
+      }
 
-    if (error) {
-      setMsg("Error creando aviso: " + error.message);
+      router.push("/lista?created=1");
+    } catch (error) {
+      showMessage(
+        error instanceof Error
+          ? error.message
+          : "Se ha producido un error inesperado.",
+        "error"
+      );
+
+      submittingRef.current = false;
       setLoading(false);
-      return;
     }
-
-    router.push("/lista?created=1");
-  };
+  }
 
   return (
-    <main style={styles.main}>
-      <Link href="/" style={styles.back}>
-        ← Volver
+    <main className="publish-page">
+      <Link href="/" className="back-link">
+        ← Volver a explorar
       </Link>
 
-      <h1 style={styles.h1}>Nuevo aviso</h1>
+      <header className="publish-header">
+        <h1>Publicar un objeto</h1>
 
-      <div style={styles.card}>
-        <input
-          type="text"
-          placeholder="Título (opcional)"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          style={styles.input}
-        />
+        <p>
+          Comparte algo que otra persona pueda reutilizar.
+          Solo necesitas una foto y su ubicación.
+        </p>
+      </header>
 
-        <textarea
-          placeholder="Describe el objeto..."
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          style={styles.textarea}
-        />
+      <div className="publish-card">
+        <section className="publish-section">
+          <h2>📷 Fotografía del objeto *</h2>
 
-        <button onClick={handleLocation} style={styles.secondaryBtn}>
-          Usar mi ubicación
-        </button>
+          <label className="publish-photo-picker">
+            {previewUrl ? (
+              <img
+                src={previewUrl}
+                alt="Vista previa del objeto"
+                className="publish-photo-preview"
+              />
+            ) : (
+              <span className="publish-photo-placeholder">
+                <span className="publish-photo-icon">📷</span>
+                <strong>Añadir fotografía</strong>
+                <small>
+                  Selecciona una imagen de tu dispositivo
+                </small>
+              </span>
+            )}
 
-        <label style={styles.fileBtn}>
-          {processingPhoto ? "Procesando foto..." : "Seleccionar foto"}
+            <input
+              type="file"
+              accept="image/*,.heic,.heif"
+              onChange={handlePhotoChange}
+              disabled={processingPhoto || loading}
+              className="publish-file-input"
+              aria-label="Seleccionar fotografía del objeto"
+            />
+          </label>
+
+          {photo && (
+            <p className="publish-hint">
+              ✓ Fotografía seleccionada. Pulsa sobre ella para cambiarla.
+            </p>
+          )}
+
+          {processingPhoto && (
+            <p className="publish-hint">
+              Procesando fotografía…
+            </p>
+          )}
+        </section>
+
+        <section className="publish-section">
+          <h2>📍 Ubicación del objeto *</h2>
+
+          <p className="publish-hint">
+            Indica dónde se encuentra el objeto, no dónde se tomó
+            necesariamente la fotografía.
+          </p>
+
+          <button
+            type="button"
+            onClick={handleLocation}
+            disabled={gettingLocation || loading}
+            className="publish-location-btn"
+          >
+            {gettingLocation
+              ? "Obteniendo ubicación…"
+              : "📍 Usar mi ubicación actual"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setShowLocationPicker((current) => !current)
+            }
+            disabled={loading}
+            className="publish-map-btn"
+            aria-expanded={showLocationPicker}
+          >
+            {showLocationPicker
+              ? "Ocultar mapa"
+              : "🗺️ Elegir ubicación en el mapa"}
+          </button>
+
+          {showLocationPicker && (
+            <div className="publish-map-section">
+              <p className="publish-hint">
+                Desplaza el mapa y toca el punto donde se encuentra
+                el objeto. Después, confirma la ubicación.
+              </p>
+
+              <LocationPicker
+                location={location}
+                onChange={handleManualLocation}
+              />
+            </div>
+          )}
+
+          {/* No duplicamos la ubicación mientras el mapa está abierto */}
+          {location && !showLocationPicker && (
+            <div className="publish-location-confirmed">
+              <strong>✓ Ubicación seleccionada</strong>
+
+              <span>
+                {locationSource === "exif"
+                  ? "Detectada desde la fotografía"
+                  : locationSource === "manual"
+                    ? "Seleccionada en el mapa"
+                    : "Obtenida desde tu dispositivo"}
+              </span>
+
+              <small>
+                {location.lat.toFixed(4)},{" "}
+                {location.lng.toFixed(4)}
+              </small>
+            </div>
+          )}
+        </section>
+
+        <section className="publish-section">
+          <h2>Información adicional</h2>
+
+          <label
+            htmlFor="publish-title"
+            className="publish-label"
+          >
+            Título (opcional)
+          </label>
+
           <input
-            type="file"
-            accept="image/*,.heic,.heif"
-            onChange={handlePhotoChange}
-            style={styles.fileInputHidden}
-            disabled={processingPhoto}
+            id="publish-title"
+            type="text"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Ej. Silla de madera"
+            className="publish-input"
+            disabled={loading}
           />
-        </label>
 
-        {photo ? (
-          <p style={styles.fileName}>Foto seleccionada: {photo.name}</p>
-        ) : (
-          <p style={styles.fileHint}>Opcional: añade una foto del objeto.</p>
+          <label
+            htmlFor="publish-description"
+            className="publish-label"
+          >
+            Descripción (opcional)
+          </label>
+
+          <textarea
+            id="publish-description"
+            value={description}
+            onChange={(event) =>
+              setDescription(event.target.value)
+            }
+            placeholder="Añade algún detalle que pueda resultar útil"
+            className="publish-textarea"
+            disabled={loading}
+          />
+        </section>
+
+        <div className="publish-expiry">
+          ⏱️ Los avisos caducan automáticamente a las 24 horas.
+        </div>
+
+        {message && (
+          <div
+            role={messageType === "error" ? "alert" : "status"}
+            className={`publish-message publish-message-${messageType}`}
+          >
+            {message}
+          </div>
         )}
 
         <button
+          type="button"
           onClick={handleSubmit}
-          disabled={loading || processingPhoto}
-          style={{
-            ...styles.primaryBtn,
-            ...(loading || processingPhoto ? styles.disabledBtn : {}),
-          }}
+          disabled={loading || processingPhoto || gettingLocation}
+          className="publish-submit"
         >
-          {loading ? "Publicando..." : "Publicar"}
+          {loading ? "Publicando…" : "Publicar objeto"}
         </button>
 
-        <p style={styles.notice}>
+        <p className="publish-notice">
           Al publicar aceptas las{" "}
-          <Link href="/normas" style={styles.link}>
+          <Link href="/normas">
             normas de uso y privacidad
           </Link>
           .
         </p>
-
-        {msg && <p style={styles.error}>{msg}</p>}
       </div>
     </main>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  main: {
-    maxWidth: 600,
-    margin: "0 auto",
-    padding: "48px 16px",
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-  },
-  back: {
-    textDecoration: "none",
-    display: "inline-block",
-    marginBottom: 12,
-    color: "inherit",
-  },
-  h1: {
-    marginBottom: 16,
-  },
-  card: {
-    border: "1px solid #ddd",
-    borderRadius: 12,
-    padding: 16,
-    display: "flex",
-    flexDirection: "column",
-    gap: 12,
-  },
-  input: {
-    padding: "10px 12px",
-    borderRadius: 10,
-    border: "1px solid #ccc",
-    color: "#171717",
-    background: "#fff",
-  },
-  textarea: {
-    padding: "10px 12px",
-    borderRadius: 10,
-    border: "1px solid #ccc",
-    minHeight: 100,
-    color: "#171717",
-    background: "#fff",
-  },
-  primaryBtn: {
-    padding: "12px 14px",
-    borderRadius: 10,
-    border: "0",
-    background: "#111",
-    color: "#fff",
-    cursor: "pointer",
-    fontWeight: 600,
-  },
-  secondaryBtn: {
-    padding: "10px 12px",
-    borderRadius: 10,
-    border: "1px solid #ccc",
-    background: "#fff",
-    color: "#111",
-    cursor: "pointer",
-    fontWeight: 500,
-  },
-  fileBtn: {
-    display: "inline-block",
-    padding: "12px 14px",
-    borderRadius: 10,
-    border: "1px solid #ccc",
-    background: "#fff",
-    color: "#111",
-    cursor: "pointer",
-    fontWeight: 500,
-    textAlign: "center",
-  },
-  fileInputHidden: {
-    display: "none",
-  },
-  fileName: {
-    fontSize: 13,
-    opacity: 0.8,
-    margin: 0,
-  },
-  fileHint: {
-    fontSize: 13,
-    opacity: 0.65,
-    margin: 0,
-  },
-  disabledBtn: {
-    opacity: 0.65,
-    cursor: "not-allowed",
-  },
-  notice: {
-    fontSize: 12,
-    opacity: 0.7,
-    marginTop: 6,
-  },
-  link: {
-    textDecoration: "underline",
-    color: "inherit",
-  },
-  error: {
-    color: "crimson",
-    fontSize: 14,
-  },
-};

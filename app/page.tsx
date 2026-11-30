@@ -1,169 +1,211 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { supabase } from "@/lib/supabaseClient";
 
-/**
- * Página principal del MVP.
- *
- * Actúa como punto de entrada a las funcionalidades principales:
- * - consultar el mapa,
- * - publicar un nuevo aviso,
- * - ver el listado,
- * - gestionar alertas,
- * - acceder a normas y privacidad.
- */
+const MapClient = dynamic(() => import("@/components/MapClient"), {
+  ssr: false,
+});
+
+type ItemReport = {
+  id: string;
+  title: string | null;
+  description: string | null;
+  status: string;
+  created_at: string;
+  expires_at: string | null;
+  lat: number | null;
+  lng: number | null;
+  photo_url: string | null;
+};
+
+const DEFAULT_CENTER = {
+  lat: 37.3891,
+  lng: -5.9845,
+};
+
+function isExpired(expiresAt: string | null) {
+  if (!expiresAt) return false;
+
+  const expiresMs = new Date(expiresAt).getTime();
+
+  return !Number.isNaN(expiresMs) && expiresMs <= Date.now();
+}
+
+function timeAgo(iso: string) {
+  const diffMs = Date.now() - new Date(iso).getTime();
+
+  if (Number.isNaN(diffMs)) return "";
+
+  const minutes = Math.max(0, Math.floor(diffMs / 60000));
+
+  if (minutes < 1) return "Hace unos segundos";
+  if (minutes < 60) return `Hace ${minutes} min`;
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) return `Hace ${hours} h`;
+
+  return `Hace ${Math.floor(hours / 24)} días`;
+}
+
 export default function HomePage() {
+  const [items, setItems] = useState<ItemReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadItems() {
+      const { data, error: queryError } = await supabase
+        .from("item_reports")
+        .select(
+          "id,title,description,status,created_at,expires_at,lat,lng,photo_url"
+        )
+        .eq("status", "AVAILABLE")
+        .order("created_at", { ascending: false });
+
+      if (queryError) {
+        setError("No se han podido cargar los objetos.");
+        setLoading(false);
+        return;
+      }
+
+      const availableItems = ((data ?? []) as ItemReport[]).filter(
+        (item) => !isExpired(item.expires_at)
+      );
+
+      setItems(availableItems);
+      setLoading(false);
+    }
+
+    loadItems();
+  }, []);
+
+  const recentItems = items.slice(0, 4);
+
+  const mapItems = items
+    .filter(
+      (item) =>
+        item.lat != null &&
+        item.lng != null &&
+        Number.isFinite(item.lat) &&
+        Number.isFinite(item.lng)
+    )
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      description: item.description,
+      created_at: item.created_at,
+      lat: item.lat as number,
+      lng: item.lng as number,
+      photo_url: item.photo_url,
+    }));
+
   return (
-    <main style={styles.main}>
-      <header style={styles.header}>
-        <h1 style={styles.h1}>ReUseCity MVP</h1>
+    <main className="explore-page">
+      <header className="explore-header">
+        <span className="explore-brand">♻️ ReUseCity</span>
 
-        <p style={styles.subtitle}>
-          Encuentra y comparte objetos reutilizables cerca de ti.
-        </p>
+        <h1>Dale una segunda vida a los objetos</h1>
 
-        <p style={styles.intro}>
-          Prototipo funcional para publicar avisos geolocalizados de objetos
-          reutilizables y ayudar a que otras personas los recojan a tiempo.
+        <p>
+          Descubre objetos reutilizables que otras personas han compartido.
         </p>
       </header>
 
-      {/* Acceso principal: publicar debe destacar como acción prioritaria. */}
-      <div style={styles.primaryAction}>
-        <Link href="/nuevo" style={styles.primaryCard}>
-          <h2 style={styles.primaryTitle}>Publicar objeto</h2>
-          <p style={styles.primaryText}>
-            Crea un aviso rápido con foto, descripción y ubicación.
-          </p>
-        </Link>
-      </div>
+      <section className="explore-section" aria-labelledby="map-heading">
+        <div className="explore-section-heading">
+          <h2 id="map-heading">Explora el mapa</h2>
 
-      {/* Navegación secundaria hacia las pantallas de consulta. */}
-      <section style={styles.grid} aria-label="Secciones principales">
-        <Link href="/mapa" style={styles.card}>
-          <h2 style={styles.h2}>Mapa</h2>
-          <p style={styles.p}>Ver avisos disponibles sobre OpenStreetMap.</p>
-        </Link>
+          <Link href="/mapa" className="explore-text-link">
+            Ver mapa completo →
+          </Link>
+        </div>
 
-        <Link href="/lista" style={styles.card}>
-          <h2 style={styles.h2}>Lista</h2>
-          <p style={styles.p}>Explorar avisos recientes en formato listado.</p>
-        </Link>
+        {loading && <p>Cargando objetos…</p>}
 
-        <Link href="/alertas" style={styles.card}>
-          <h2 style={styles.h2}>Alertas</h2>
-          <p style={styles.p}>Guardar zonas de interés y revisar avisos cercanos.</p>
-        </Link>
+        {error && <p role="alert">{error}</p>}
+
+        {!loading && !error && (
+          <>
+            {mapItems.length > 0 ? (
+              <MapClient
+                center={DEFAULT_CENTER}
+                items={mapItems}
+                height={280}
+              />
+            ) : (
+              <div className="explore-empty">
+                Todavía no hay objetos disponibles en el mapa.
+              </div>
+            )}
+          </>
+        )}
       </section>
 
-      <hr style={styles.separator} />
+      <section
+        className="explore-section"
+        aria-labelledby="recent-heading"
+      >
+        <div className="explore-section-heading">
+          <h2 id="recent-heading">Objetos recientes</h2>
 
-      <footer style={styles.footer}>
-        <p style={styles.footerText}>
-          Esta versión prioriza funcionalidad y estabilidad para el MVP.
-        </p>
+          <Link href="/lista" className="explore-text-link">
+            Ver todos →
+          </Link>
+        </div>
 
-        <Link href="/normas" style={styles.footerLink}>
-          Normas y privacidad
-        </Link>
+        {!loading && !error && recentItems.length === 0 && (
+          <div className="explore-empty">
+            No hay objetos disponibles en este momento.
+          </div>
+        )}
+
+        <div className="explore-items">
+          {recentItems.map((item) => {
+            const title =
+              item.title?.trim() ||
+              item.description?.trim() ||
+              "Objeto reutilizable";
+
+            return (
+              <Link
+                href={`/item/${item.id}`}
+                key={item.id}
+                className="explore-item"
+              >
+                {item.photo_url ? (
+                  <img
+                    src={item.photo_url}
+                    alt={title}
+                    className="explore-item-image"
+                  />
+                ) : (
+                  <div className="explore-item-placeholder">
+                    ♻️
+                  </div>
+                )}
+
+                <div className="explore-item-content">
+                  <strong>{title}</strong>
+
+                  <span>{timeAgo(item.created_at)}</span>
+
+                  <span className="explore-item-detail">
+                    Ver objeto →
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <footer className="explore-footer">
+        <Link href="/normas">Normas y privacidad</Link>
       </footer>
     </main>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  main: {
-    maxWidth: 900,
-    margin: "0 auto",
-    padding: "48px 16px",
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-  },
-  header: {
-    marginBottom: 28,
-  },
-  h1: {
-    fontSize: 40,
-    margin: 0,
-    lineHeight: 1.1,
-  },
-  subtitle: {
-    marginTop: 10,
-    marginBottom: 8,
-    fontSize: 18,
-    lineHeight: 1.4,
-    fontWeight: 600,
-    color: "#111",
-  },
-  intro: {
-    margin: 0,
-    maxWidth: 680,
-    fontSize: 16,
-    lineHeight: 1.5,
-    opacity: 0.85,
-  },
-  primaryAction: {
-    marginTop: 24,
-    marginBottom: 14,
-  },
-  primaryCard: {
-    display: "block",
-    padding: 18,
-    borderRadius: 14,
-    textDecoration: "none",
-    color: "#fff",
-    background: "#111",
-  },
-  primaryTitle: {
-    fontSize: 22,
-    margin: "0 0 6px 0",
-  },
-  primaryText: {
-    margin: 0,
-    fontSize: 14,
-    lineHeight: 1.4,
-    opacity: 0.85,
-  },
-  grid: {
-    marginTop: 14,
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-    gap: 12,
-  },
-  card: {
-    display: "block",
-    padding: 16,
-    borderRadius: 12,
-    border: "1px solid rgba(0,0,0,0.12)",
-    textDecoration: "none",
-    color: "inherit",
-    background: "white",
-  },
-  h2: {
-    fontSize: 20,
-    margin: "0 0 6px 0",
-  },
-  p: {
-    margin: 0,
-    fontSize: 14,
-    lineHeight: 1.4,
-    opacity: 0.8,
-  },
-  separator: {
-    margin: "28px 0",
-    opacity: 0.25,
-  },
-  footer: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 8,
-    marginTop: 32,
-  },
-  footerText: {
-    margin: 0,
-    fontSize: 14,
-    opacity: 0.75,
-  },
-  footerLink: {
-    fontSize: 14,
-    opacity: 0.75,
-    color: "inherit",
-  },
-};

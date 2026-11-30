@@ -126,7 +126,7 @@ export default function MapaPage() {
 
   return (
     <main style={styles.main}>
-      <Link href="/" style={styles.back}>
+      <Link href="/" className="back-link">
         ← Volver
       </Link>
 
@@ -192,11 +192,6 @@ const styles: Record<string, React.CSSProperties> = {
     margin: "0 auto",
     padding: "48px 16px",
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
-  },
-  back: {
-    textDecoration: "none",
-    display: "inline-block",
-    marginBottom: 8,
   },
   h1: {
     marginTop: 8,

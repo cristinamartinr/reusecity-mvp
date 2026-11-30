@@ -133,10 +133,10 @@ export default function ItemDetailPage({
   return (
     <main style={styles.main}>
       <div style={styles.topNav}>
-        <Link href="/lista" style={styles.back}>
+        <Link href="/lista" className="back-link">
           ← Lista
         </Link>
-        <Link href="/mapa" style={styles.back}>
+        <Link href="/mapa" className="back-link">
           ← Mapa
         </Link>
       </div>
@@ -222,7 +222,6 @@ const styles: Record<string, React.CSSProperties> = {
     marginBottom: 8,
     flexWrap: "wrap",
   },
-  back: { textDecoration: "none" },
   h1: { marginTop: 16, marginBottom: 20 },
   msg: { color: "crimson" },
 

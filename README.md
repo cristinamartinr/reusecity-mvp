@@ -1,166 +1,458 @@
-# ReUseCity MVP
+# ReUseCity
 
-Aplicación web para publicar y encontrar objetos reutilizables cercanos en tiempo real.
+Aplicación web para publicar y encontrar objetos reutilizables cercanos mediante avisos geolocalizados.
 
-El objetivo del proyecto es facilitar la reutilización urbana mediante avisos geolocalizados, reduciendo residuos y fomentando la economía circular.
+ReUseCity tiene como objetivo facilitar la reutilización de objetos depositados en la vía pública, reduciendo la generación de residuos y fomentando la economía circular en el entorno urbano.
+
+El proyecto se desarrolla en el marco del Trabajo de Fin de Grado (TFG) de la Universitat Oberta de Catalunya (UOC).
 
 ## Demo y repositorio
 
-[Prototipo funcional](https://reusecity-mvp.netlify.app/)
-
-[Repositorio del proyecto](https://github.com/cristinamartinr/reusecity-mvp)
+- [Aplicación web](https://reusecity-mvp.netlify.app/)
+- [Repositorio del proyecto](https://github.com/cristinamartinr/reusecity-mvp)
 
 ## Funcionalidades principales
 
-- Publicación de avisos con foto, título y descripción (todos opcionales)
-- Extracción automática de coordenadas desde imágenes (EXIF)
-- Soporte para imágenes HEIC (conversión a JPG en cliente)
-- Uso de geolocalización del navegador
-- Redondeo de coordenadas (privacidad aproximada de 10 m)
-- Visualización en mapa (OpenStreetMap + Leaflet)
-- Listado de avisos ordenado por proximidad
-- Sistema de alertas por zona (radio de 300 m)
-- Caducidad automática de avisos
-- Estados de aviso: AVAILABLE, REMOVED, EXPIRED
-- Fallback visual para imágenes inexistentes o rotas
+### Exploración de avisos
+
+- Pantalla de inicio con acceso a los avisos publicados recientemente.
+- Visualización de avisos sobre un mapa interactivo.
+- Listado de objetos disponibles.
+- Ordenación por proximidad cuando se dispone de la ubicación del usuario.
+- Consulta del detalle de cada objeto.
+- Navegación inferior adaptada a dispositivos móviles.
+
+### Publicación de avisos
+
+- Formulario de publicación simplificado.
+- Fotografía y ubicación como campos obligatorios.
+- Título y descripción opcionales.
+- Extracción automática de coordenadas GPS mediante metadatos EXIF.
+- Obtención de la ubicación mediante la geolocalización del navegador.
+- Selección manual de la ubicación sobre el mapa.
+- Conversión de imágenes HEIC a JPG en el cliente, sujeta a compatibilidad.
+- Procesamiento de imágenes antes de su almacenamiento.
+- Redondeo de coordenadas para reducir la precisión de la ubicación publicada.
+
+### Gestión del ciclo de vida de los avisos
+
+Los avisos pueden encontrarse en los siguientes estados:
+
+| Estado | Descripción |
+| --- | --- |
+| AVAILABLE | Objeto disponible para su recogida. |
+| REMOVED | Objeto marcado como retirado. |
+| EXPIRED | Aviso cuyo periodo de disponibilidad ha finalizado. |
+
+Los avisos tienen un periodo de vigencia de 24 horas desde su publicación.
+
+La caducidad se gestiona automáticamente mediante tareas programadas en Supabase.
+
+### Alertas por zona
+
+- Creación de zonas de interés geográficas.
+- Persistencia de las zonas de alerta en Supabase.
+- Identificación del usuario mediante autenticación anónima.
+- Control de acceso a los datos mediante políticas Row Level Security (RLS).
+- Suscripción a notificaciones Web Push.
+- Procesamiento automático de notificaciones mediante tareas programadas.
+- Gestión de suscripciones y reintentos de envío.
+
+La recepción de notificaciones depende de la compatibilidad del navegador y de los permisos concedidos por el usuario.
+
+### Usabilidad y accesibilidad
+
+- Diseño adaptado a dispositivos móviles y de escritorio.
+- Navegación inferior con acceso a las funcionalidades principales.
+- Simplificación del proceso de publicación.
+- Jerarquía visual de contenidos y acciones.
+- Unificación de estilos y elementos de navegación.
+- Indicadores de foco en los enlaces de navegación.
+- Mensajes informativos, de confirmación y de error.
+- Alternativas visuales para imágenes no disponibles.
 
 ## Stack tecnológico
 
-- Frontend: Next.js (App Router + TypeScript)
-- Base de datos: Supabase (PostgreSQL)
-- Storage: Supabase Storage
-- Mapas: Leaflet + OpenStreetMap
-- Procesamiento de imágenes:
-  - exifr (lectura EXIF)
-  - heic2any (conversión HEIC a JPG)
+| Tecnología | Finalidad |
+| --- | --- |
+| Next.js | Framework de desarrollo web y App Router. |
+| React | Desarrollo de componentes de interfaz. |
+| TypeScript | Desarrollo con tipado estático. |
+| Tailwind CSS y CSS | Estilos y diseño de la interfaz. |
+| Supabase | Servicios de backend y autenticación. |
+| PostgreSQL | Persistencia de datos. |
+| Supabase Storage | Almacenamiento de fotografías. |
+| Supabase Cron (pg_cron) | Ejecución de tareas programadas. |
+| Leaflet | Visualización de mapas interactivos. |
+| React Leaflet | Integración de Leaflet con React. |
+| OpenStreetMap | Información cartográfica. |
+| exifr | Lectura de metadatos EXIF. |
+| heic2any | Conversión de imágenes HEIC. |
+| web-push | Envío de notificaciones Web Push. |
+| Service Worker | Recepción de notificaciones en el navegador. |
+| Netlify | Despliegue y ejecución de tareas programadas. |
 
-## Instalación y ejecución
+Las dependencias del proyecto se encuentran definidas en `package.json` y `package-lock.json`.
+
+La versión de Next.js utilizada durante la compilación de la PEC3 es la 16.4.6.
+
+## Arquitectura
+
+ReUseCity utiliza una arquitectura web basada en servicios gestionados.
+
+La aplicación se desarrolla con Next.js y React, y utiliza Supabase para la persistencia de datos, la autenticación anónima y el almacenamiento de fotografías.
+
+La representación cartográfica se realiza mediante Leaflet y OpenStreetMap.
+
+El despliegue de la aplicación se realiza en Netlify, donde también se ejecutan tareas programadas relacionadas con el procesamiento de notificaciones.
+
+Las operaciones privilegiadas se realizan desde el servidor, evitando exponer las credenciales privadas en el cliente.
+
+## Instalación y ejecución en local
+
+### Requisitos previos
+
+- Node.js compatible con la versión de Next.js utilizada.
+- npm.
+- Git.
+- Un proyecto configurado en Supabase.
+- Un par de claves VAPID para las notificaciones Web Push.
+
+### Clonar el repositorio
 
 ```bash
-npm install
+git clone https://github.com/cristinamartinr/reusecity-mvp.git
+cd reusecity-mvp
+```
+
+### Instalar las dependencias
+
+```bash
+npm ci
+```
+
+### Configurar las variables de entorno
+
+El repositorio incluye un archivo `.env.example` que sirve como plantilla de configuración.
+
+Crear una copia de este archivo con el nombre `.env.local` en el directorio raíz del proyecto.
+
+En Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+En Linux o macOS:
+
+```bash
+cp .env.example .env.local
+```
+
+Completar las variables con los valores correspondientes a la infraestructura utilizada.
+
+| Variable | Descripción |
+| --- | --- |
+| NEXT_PUBLIC_SUPABASE_URL | URL del proyecto Supabase. |
+| NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY | Clave pública de acceso a Supabase. |
+| NEXT_PUBLIC_VAPID_PUBLIC_KEY | Clave pública VAPID para las suscripciones Web Push. |
+| SUPABASE_SECRET_KEY | Clave privada para operaciones de backend. |
+| VAPID_PRIVATE_KEY | Clave privada VAPID para el envío de notificaciones. |
+| VAPID_SUBJECT | Identificación del emisor de notificaciones. |
+| CRON_SECRET_KEY | Clave privada de autorización del procesamiento automático. |
+| PUSH_TEST_SECRET | Clave privada para las operaciones internas de prueba. |
+
+Las variables con el prefijo `NEXT_PUBLIC_` pueden estar disponibles en el cliente.
+
+Las claves privadas deben utilizarse exclusivamente desde el servidor.
+
+El archivo `.env.local` está excluido del control de versiones mediante `.gitignore`.
+
+No se deben incorporar credenciales reales al archivo `.env.example`.
+
+### Configuración de Supabase
+
+Para ejecutar una instancia independiente de ReUseCity es necesario disponer de la infraestructura correspondiente en Supabase:
+
+- Tabla `item_reports` para el almacenamiento de avisos.
+- Tablas relacionadas con las zonas de alerta y las notificaciones.
+- Tabla `push_subscriptions` para las suscripciones Web Push.
+- Bucket `item-photos` para el almacenamiento de fotografías.
+- Autenticación anónima habilitada.
+- Políticas de seguridad RLS.
+- Tareas programadas para la caducidad de los avisos.
+- Funciones de base de datos utilizadas por el procesamiento de notificaciones.
+
+La configuración de las variables de entorno no sustituye la creación del modelo de datos, las funciones y las políticas de seguridad necesarias.
+
+### Ejecutar en modo desarrollo
+
+```bash
 npm run dev
 ```
 
-Abrir en navegador: [http://localhost:3000](http://localhost:3000)
+Abrir en el navegador:
 
-## Build de producción
+http://localhost:3000
+
+### Generar una compilación de producción
 
 ```bash
 npm run build
-npm start
 ```
 
-## Variables de entorno
+### Ejecutar la versión de producción en local
 
-Para ejecutar el proyecto en local es necesario configurar las variables de entorno de Supabase en un archivo `.env.local`:
-
-```text
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=
+```bash
+npm run start
 ```
 
-Estas claves no se incluyen en el repositorio.
+## Despliegue en Netlify
+
+El despliegue de ReUseCity se realiza mediante la integración del repositorio GitHub con Netlify.
+
+Para configurar una instancia independiente es necesario:
+
+1. Vincular el repositorio con un proyecto de Netlify.
+2. Configurar las variables de entorno necesarias para la compilación y la ejecución de la aplicación.
+3. Verificar la conexión con Supabase.
+4. Generar y desplegar la compilación de producción.
+5. Comprobar el funcionamiento de la aplicación y de las tareas programadas.
+
+Las credenciales privadas deben configurarse en el entorno de ejecución de Netlify y no en el código fuente.
+
+### Procesamiento automático de notificaciones
+
+La función programada se encuentra en:
+
+`netlify/functions/procesar-alertas.mts`
+
+Su configuración establece una frecuencia de ejecución de cinco minutos:
+
+```typescript
+export const config: Config = {
+  schedule: "*/5 * * * *",
+};
+```
+
+La función realiza una petición HTTP POST al endpoint:
+
+`/api/push/cron`
+
+La comunicación se protege mediante una cabecera de autorización Bearer que utiliza la variable `CRON_SECRET_KEY`.
+
+La URL de la aplicación se obtiene mediante la variable `URL` proporcionada por Netlify.
+
+La programación se define directamente en el código de la función.
+
+### Caducidad automática de avisos
+
+La caducidad de los avisos se gestiona de forma independiente mediante tareas programadas en Supabase.
+
+Estas tareas actualizan el estado de los avisos cuyo periodo de vigencia ha finalizado.
 
 ## Estructura del proyecto
 
-- `/app`
-  - `/lista`
-  - `/mapa`
-  - `/alertas`
-  - `/nuevo`
-  - `/normas`
-- `/components`
-  - componentes reutilizables de interfaz y mapa
-- `/docs`
-  - TEST.md
-  - CHANGELOG.md
-- `/lib`
-  - supabaseClient.ts
+A continuación se muestra la estructura de los principales directorios y archivos del proyecto:
 
-## Testing
-
-Los escenarios de prueba se documentan en `/docs/TEST.md`.
-
-Incluyen:
-
-- Creación de avisos con distintas combinaciones
-- Subida de imágenes JPG y HEIC
-- Extracción de coordenadas EXIF
-- Visualización en lista, mapa y alertas
-- Estados de avisos (expirado y eliminado)
-- Distancias y orden por proximidad
-
-## Dataset de pruebas
-
-La aplicación incluye un conjunto de datos de prueba persistente para facilitar la evaluación en cualquier momento.
-
-Los avisos se han distribuido en distintas ubicaciones para simular un uso real y validar el comportamiento del sistema:
-
-- Sevilla / Aljarafe
-- Madrid
-- Barcelona
-- Valencia
-- Galicia
-- País Vasco
-
-El objetivo es que la aplicación siempre muestre contenido suficiente durante la revisión, sin depender del momento exacto de la corrección.
-
-## Consultas útiles
-
-### Borrado completo
-
-```sql
-delete from public.item_reports;
+```text
+reusecity-mvp/
+├── app/
+│   ├── alertas/
+│   ├── api/
+│   │   ├── push/
+│   │   └── test/
+│   ├── item/[id]/
+│   ├── lista/
+│   ├── mapa/
+│   ├── normas/
+│   ├── nuevo/
+│   ├── prueba-push/
+│   │   ├── page.tsx
+│   │   └── PruebaPushClient.tsx
+│   ├── globals.css
+│   ├── layout.tsx
+│   └── page.tsx
+├── components/
+│   ├── BottomNav.tsx
+│   ├── LocationPicker.tsx
+│   └── MapClient.tsx
+├── docs/
+│   ├── CHANGELOG.md
+│   └── TEST.md
+├── lib/
+├── netlify/
+│   └── functions/
+│       └── procesar-alertas.mts
+├── public/
+├── .env.example
+├── .gitignore
+├── package.json
+├── package-lock.json
+└── README.md
 ```
+
+El directorio `app` contiene las páginas de la aplicación y las rutas API.
+
+El directorio `components` contiene los componentes reutilizables de la interfaz y los mapas.
+
+El directorio `lib` contiene utilidades y servicios utilizados por la aplicación.
+
+El directorio `netlify` contiene la función programada para el procesamiento automático de notificaciones.
+
+El directorio `public` contiene recursos públicos de la aplicación.
+
+El directorio `docs` contiene la documentación complementaria del proyecto.
+
+## Pruebas y validación
+
+Las pruebas funcionales realizadas durante el desarrollo se documentan en:
+
+[Documentación de pruebas funcionales](docs/TEST.md)
+
+Entre los escenarios de prueba se incluyen:
+
+- Publicación de avisos.
+- Validación de campos obligatorios y opcionales.
+- Procesamiento de imágenes JPG y HEIC.
+- Extracción de coordenadas GPS mediante EXIF.
+- Geolocalización del navegador.
+- Selección manual de la ubicación.
+- Visualización de avisos en mapa y listado.
+- Consulta del detalle de un objeto.
+- Gestión de estados y caducidad automática.
+- Persistencia de zonas de alerta.
+- Suscripción y envío de notificaciones Web Push.
+- Navegación entre las distintas pantallas.
+- Comprobaciones visuales en dispositivos móviles y de escritorio.
+- Compilación de producción.
+
+La validación formal con usuarios y la evaluación del impacto mediante un piloto de barrio se contemplan como siguientes fases del proyecto.
+
+### Comprobación de disponibilidad de la API
+
+La aplicación dispone de un endpoint de comprobación:
+
+`GET /api/test`
+
+Este endpoint devuelve una respuesta JSON que permite verificar la disponibilidad de la API.
+
+No realiza operaciones sobre la base de datos.
+
+### Herramientas internas de prueba
+
+La aplicación dispone de una pantalla interna para realizar pruebas de suscripción y envío de notificaciones Web Push:
+
+`/prueba-push`
+
+Esta pantalla se encuentra disponible únicamente en modo desarrollo.
+
+En una compilación de producción, el acceso a esta pantalla muestra una página 404.
+
+Las rutas API internas de prueba incorporan comprobaciones del entorno de ejecución y de la clave `PUSH_TEST_SECRET`.
+
+### Compilación de la PEC3
+
+La compilación de producción realizada el 30 de noviembre de 2026 ha finalizado correctamente, incluyendo la validación de TypeScript y la generación de páginas estáticas.
+
+Durante la compilación aparecen los mensajes `Couldn't load fs` y `Couldn't load zlib`, que no impiden completar el proceso.
+
+El origen de estos mensajes queda pendiente de revisión.
+
+También se ha comprobado en producción local la disponibilidad del endpoint `/api/test` y el bloqueo de acceso a la pantalla `/prueba-push`.
+
+## Datos de prueba
+
+Durante el desarrollo se han utilizado avisos de prueba distribuidos en diferentes ubicaciones geográficas para comprobar el funcionamiento del mapa, el listado y las alertas por proximidad.
+
+Debido a la caducidad automática de los avisos, el contenido disponible puede variar según el momento en el que se acceda a la aplicación.
+
+## Privacidad y seguridad
+
+El diseño de ReUseCity incorpora las siguientes medidas:
+
+- Autenticación anónima para evitar la necesidad de un registro convencional.
+- Control de acceso a los datos mediante políticas RLS.
+- Redondeo de las coordenadas geográficas.
+- Procesamiento de fotografías para evitar el almacenamiento de los metadatos originales.
+- Solicitud de permisos para acceder a la ubicación y recibir notificaciones.
+- Exclusión de credenciales privadas del repositorio.
+- Separación de variables públicas y privadas.
+- Protección del endpoint de procesamiento automático mediante una clave privada.
+- Restricción de las herramientas internas de prueba al entorno de desarrollo.
+- Información sobre normas de uso y privacidad accesible desde la aplicación.
+
+Durante la PEC3 se ha revisado la exclusión de archivos de entorno del control de versiones y se han realizado comprobaciones sobre el histórico de Git.
+
+Estas comprobaciones forman parte de las medidas preventivas de seguridad del proyecto y no constituyen una auditoría integral de seguridad.
 
 ## Decisiones de diseño
 
-- Flujo rápido de publicación (prioridad a la foto)
-- Campos opcionales para reducir fricción
-- Redondeo de coordenadas para privacidad
-- Persistencia local de alertas (localStorage)
-- Exclusión de avisos expirados en frontend
-- Exclusión de avisos sin coordenadas en mapa y alertas
+- Priorizar un flujo de publicación rápido y sencillo.
+- Utilizar la fotografía y la ubicación como información esencial del aviso.
+- Mantener el título y la descripción como campos opcionales.
+- Evitar procesos de registro que puedan dificultar la participación.
+- Limitar temporalmente la disponibilidad de los avisos.
+- Facilitar la exploración de objetos cercanos.
+- Priorizar el diseño para dispositivos móviles.
+- Centralizar los estilos comunes de navegación.
+
+## Evolución del proyecto
+
+El desarrollo de ReUseCity se ha organizado en diferentes fases:
+
+| Fase | Principales resultados |
+| --- | --- |
+| MVP inicial | Publicación de avisos, mapa, listado y consulta por proximidad. |
+| PEC2 | Persistencia de alertas, autenticación anónima, caducidad automática y notificaciones Web Push. |
+| PEC3 | Rediseño de la experiencia de usuario, navegación inferior, nueva pantalla Explorar, simplificación de la publicación y selección manual de ubicación. |
+
+El histórico de cambios se recoge en:
+
+[Histórico de cambios](docs/CHANGELOG.md)
 
 ## Estado del proyecto
 
-Versión actual: v0.1-alpha
+Versión académica correspondiente a la PEC3 del TFG.
 
-El MVP permite validar:
+La aplicación dispone de un prototipo funcional que permite publicar, consultar y localizar objetos reutilizables, así como configurar alertas geográficas y recibir notificaciones.
 
-- publicación de avisos
-- consulta por proximidad
-- alertas por zona
+El proyecto se encuentra en fase de desarrollo y validación académica.
 
 ## Limitaciones actuales
 
-- Sin autenticación
-- Sin validación de contenido
-- Sin notificaciones
-- Alertas solo en cliente
-- No edición de avisos
+- Compatibilidad variable con determinados formatos de imagen HEIC.
+- Dependencia de los permisos de geolocalización del navegador.
+- Dependencia de la compatibilidad del navegador con Web Push.
+- Ausencia de un sistema de moderación preventiva de imágenes y contenidos.
+- Ausencia de un sistema de edición de avisos.
+- Validación formal con usuarios pendiente.
+- Evaluación del impacto ambiental y social pendiente.
 
 ## Futuras mejoras
 
-- Pantalla de detalle más completa
-- Feedback de usuario
-- Métricas de impacto
-- Mejora UX en móvil
-- Sistema de reputación
-- Integración con datos abiertos
+- Realización de pruebas de usabilidad con usuarios.
+- Evaluación de la experiencia de usuario.
+- Desarrollo de un piloto de barrio.
+- Definición y evaluación de indicadores de impacto.
+- Incorporación de mecanismos de moderación de contenidos.
+- Integración de fuentes de datos abiertos.
+- Mejora continua de la accesibilidad y el rendimiento.
 
 ## Objetivo académico
 
-Proyecto del grado Técnica Digital de Interacción y Multimedia (UOC)
+ReUseCity es un proyecto desarrollado como Trabajo de Fin de Grado de la Universitat Oberta de Catalunya (UOC).
 
-Base para el TFG orientado a:
+El proyecto combina diferentes ámbitos:
 
-- reutilización urbana
-- datos geolocalizados
-- economía circular
-- impacto social
+- Desarrollo de aplicaciones web.
+- Diseño de interacción y experiencia de usuario.
+- Sistemas de información geográfica.
+- Datos geolocalizados.
+- Economía circular.
+- Sostenibilidad urbana.
+- Impacto ambiental y social.
 
 ## Licencia
 
-Proyecto académico.
-
+Proyecto académico desarrollado en el marco del TFG de la UOC.
