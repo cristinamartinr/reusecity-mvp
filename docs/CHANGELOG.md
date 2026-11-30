@@ -8,6 +8,8 @@ del Trabajo de Fin de Grado (TFG).
 
 ## v0.3 — TFG PEC3: mejoras de experiencia de usuario
 
+Fecha de despliegue en producción: 30/11/2026.
+
 ### UX-01. Navegación
 
 - Incorporación de una barra de navegación inferior.
@@ -28,6 +30,8 @@ del Trabajo de Fin de Grado (TFG).
 - Rediseño de las tarjetas de objetos.
 - Adaptación de la distribución de contenidos al tamaño de pantalla.
 - Mejora del comportamiento del mapa al cambiar su tamaño.
+- Incorporación del título alternativo "Objeto reutilizable"
+  para los avisos publicados sin título.
 
 ### UX-03. Publicación de avisos
 
@@ -63,6 +67,22 @@ del Trabajo de Fin de Grado (TFG).
 - Revisión de vulnerabilidades mediante npm audit.
 - Eliminación de estilos redundantes.
 
+### Seguridad y configuración
+
+- Revisión de los archivos excluidos del control de versiones.
+- Actualización del fichero .gitignore.
+- Exclusión de los archivos de variables de entorno que contienen
+  información sensible.
+- Incorporación del fichero .env.example como referencia para
+  la configuración de nuevos entornos.
+- Revisión preventiva de los archivos preparados para su publicación
+  en GitHub.
+- Restricción de la pantalla /prueba-push al entorno de desarrollo.
+- Revisión de los mecanismos de protección de las rutas API
+  destinadas a pruebas.
+- Revisión de la configuración de la función programada de Netlify
+  para el procesamiento de notificaciones.
+
 ### Pruebas y validación
 
 - Pruebas funcionales del nuevo formulario de publicación.
@@ -75,16 +95,111 @@ del Trabajo de Fin de Grado (TFG).
 - Comprobación de la navegación entre pantallas.
 - Compilación de producción completada correctamente.
 - Validación de TypeScript completada correctamente.
+- Comprobación de la disponibilidad de la ruta /api/test.
+- Comprobación de la restricción de acceso a /prueba-push
+  en el entorno de producción.
+- Realización de pruebas de regresión tras el despliegue.
+- Validación del funcionamiento de las notificaciones Web Push
+  en producción.
+
+### Despliegue en producción
+
+El 30/11/2026 se realizó el despliegue de la versión correspondiente
+a la PEC3 mediante la integración continua entre GitHub y Netlify.
+
+| Concepto | Valor |
+| --- | --- |
+| Rama | main |
+| Commit | 16401e6 |
+| Fecha | 30/11/2026 |
+| Hora | 15:38 |
+| Tiempo de despliegue | 37 segundos |
+| Estado | Published |
+
+Tras el despliegue se realizaron pruebas de regresión para comprobar
+el funcionamiento de las funcionalidades principales y detectar
+posibles incidencias derivadas de los cambios introducidos.
+
+### Corrección de incidencias
+
+#### INC-PEC3-01. Notificaciones de avisos sin título
+
+- Fecha de detección: 30/11/2026.
+- Severidad: baja.
+- Estado: resuelta y validada en producción.
+
+Durante las pruebas de regresión se detectó que las notificaciones
+asociadas a objetos publicados sin título mostraban el valor null
+en el cuerpo del mensaje.
+
+Esta incidencia estaba relacionada con la modificación de los
+requisitos del formulario de publicación, que permite crear
+avisos sin introducir un título ni una descripción.
+
+Se modificó el fichero `lib/sendPushNotification.ts` para:
+
+- Admitir títulos nulos o indefinidos.
+- Normalizar los títulos mediante la eliminación de espacios
+  al principio y al final del texto.
+- Contemplar títulos vacíos.
+- Mostrar un mensaje alternativo cuando el objeto no tiene título.
+- Mantener el comportamiento anterior para los objetos con título.
+
+El comportamiento resultante es el siguiente:
+
+| Escenario | Mensaje |
+| --- | --- |
+| Objeto con título | Se ha publicado un objeto: [título] |
+| Objeto sin título | Se ha publicado un nuevo objeto en tu zona de interés. |
+
+La corrección se compiló y desplegó correctamente en producción.
+
+| Concepto | Valor |
+| --- | --- |
+| Rama | main |
+| Commit correctivo | d49f7d3 |
+| Fecha | 30/11/2026 |
+| Hora | 15:55 |
+| Estado | Published |
+
+Posteriormente se realizaron dos nuevas publicaciones:
+
+- Un objeto con el título "Cuna".
+- Un objeto sin título ni descripción.
+
+En ambos casos se recibieron correctamente las notificaciones
+con los mensajes esperados.
+
+Durante estas comprobaciones se observó una diferencia aproximada
+de 15 minutos entre la recepción de ambas notificaciones.
+
+El origen de esta diferencia no se ha determinado. Se mantiene
+como aspecto susceptible de revisión en las siguientes fases
+del proyecto.
 
 ### Documentación
 
 - Actualización del README.md.
+- Incorporación de instrucciones de instalación y configuración.
+- Documentación de las variables de entorno necesarias.
+- Actualización de la descripción de la arquitectura.
 - Actualización de la documentación de pruebas funcionales.
+- Incorporación de las pruebas de regresión en producción.
+- Documentación de la incidencia INC-PEC3-01 y su resolución.
 - Actualización del histórico de cambios.
+
+Los resultados detallados de las pruebas realizadas se recogen
+en el documento [TEST.md](TEST.md).
 
 ### Limitaciones y trabajos pendientes
 
 - Compatibilidad variable con determinadas imágenes HEIC.
+- Revisión de los tiempos de procesamiento y recepción
+  de notificaciones Web Push.
+- Identificación del origen de los mensajes de compilación
+  "Couldn't load fs" y "Couldn't load zlib", que no impiden
+  completar la compilación de producción.
+- Validación específica de la navegación mediante teclado.
 - Validación formal de la experiencia de usuario.
 - Realización del piloto de barrio.
 - Evaluación de indicadores de impacto ambiental y social.
