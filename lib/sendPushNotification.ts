@@ -10,7 +10,7 @@ type PushRecipient = {
 
 export async function sendPushNotification(
   recipient: PushRecipient,
-  itemTitle: string
+  itemTitle: string | null | undefined
 ): Promise<void> {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
@@ -22,21 +22,25 @@ export async function sendPushNotification(
 
   webpush.setVapidDetails(subject, publicKey, privateKey);
 
-    const subscription = {
-      endpoint: recipient.endpoint,
-      keys: {
-        p256dh: recipient.p256dh,
-        auth: recipient.auth,
-      },
-    };
+  const subscription = {
+    endpoint: recipient.endpoint,
+    keys: {
+      p256dh: recipient.p256dh,
+      auth: recipient.auth,
+    },
+  };
 
-    const payload = JSON.stringify({
-      title: "¡Nuevo objeto cerca de ti! ♻️",
-      body: `Se ha publicado un objeto: ${itemTitle}`,
-      url: "/",
-    });
+  const normalizedTitle = itemTitle?.trim();
 
-    try {
+  const payload = JSON.stringify({
+    title: "¡Nuevo objeto cerca de ti! ♻️",
+    body: normalizedTitle
+      ? `Se ha publicado un objeto: ${normalizedTitle}`
+      : "Se ha publicado un nuevo objeto en tu zona de interés.",
+    url: "/",
+  });
+
+  try {
     await webpush.sendNotification(subscription, payload);
   } catch (error: unknown) {
     const statusCode =
