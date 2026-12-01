@@ -135,7 +135,7 @@ npm ci
 
 El repositorio incluye un archivo `.env.example` que sirve como plantilla de configuración.
 
-Crear una copia de este archivo con el nombre `.env.local` en el directorio raíz del proyecto.
+En una instalación nueva, crear una copia de este archivo con el nombre `.env.local` en el directorio raíz del proyecto. Si ya existe un archivo `.env.local`, conservarlo y revisar sus valores sin sobrescribirlo.
 
 En Windows PowerShell:
 
@@ -172,18 +172,26 @@ No se deben incorporar credenciales reales al archivo `.env.example`.
 
 ### Configuración de Supabase
 
-Para ejecutar una instancia independiente de ReUseCity es necesario disponer de la infraestructura correspondiente en Supabase:
+Para ejecutar una instancia independiente de ReUseCity es necesario crear un nuevo proyecto de Supabase y configurar su infraestructura antes de iniciar la aplicación.
 
-- Tabla `item_reports` para el almacenamiento de avisos.
-- Tablas relacionadas con las zonas de alerta y las notificaciones.
-- Tabla `push_subscriptions` para las suscripciones Web Push.
-- Bucket `item-photos` para el almacenamiento de fotografías.
-- Autenticación anónima habilitada.
-- Políticas de seguridad RLS.
-- Tareas programadas para la caducidad de los avisos.
-- Funciones de base de datos utilizadas por el procesamiento de notificaciones.
+El directorio `supabase/` contiene los siguientes recursos:
+
+- [`schema.sql`](supabase/schema.sql): estructura de las cinco tablas, restricciones, índices, funciones, triggers, permisos y políticas RLS y de Storage.
+- [`caducidad.sql`](supabase/caducidad.sql): configuración de la tarea programada de caducidad automática.
+- [Manual de configuración de Supabase](supabase/README.md): instrucciones detalladas de instalación.
+
+El orden de configuración es el siguiente:
+
+1. Crear un nuevo proyecto de Supabase.
+2. Crear el bucket público `item-photos`.
+3. Ejecutar `supabase/schema.sql` en el SQL Editor del nuevo proyecto.
+4. Habilitar la autenticación anónima.
+5. Habilitar la extensión `pg_cron` y ejecutar `supabase/caducidad.sql`.
+6. Completar las variables de entorno con los valores del nuevo proyecto y realizar las comprobaciones indicadas en el manual.
 
 La configuración de las variables de entorno no sustituye la creación del modelo de datos, las funciones y las políticas de seguridad necesarias.
+
+El esquema se ha reconstruido a partir de los metadatos del entorno existente, sin incluir datos personales, fotografías ni credenciales. No debe ejecutarse sobre una instancia de ReUseCity ya configurada. La instalación completa en una instancia nueva queda pendiente de validación.
 
 ### Ejecutar en modo desarrollo
 
@@ -285,6 +293,10 @@ reusecity-mvp/
 │   └── functions/
 │       └── procesar-alertas.mts
 ├── public/
+├── supabase/
+│   ├── schema.sql
+│   ├── caducidad.sql
+│   └── README.md
 ├── .env.example
 ├── .gitignore
 ├── package.json
@@ -303,6 +315,8 @@ El directorio `netlify` contiene la función programada para el procesamiento au
 El directorio `public` contiene recursos públicos de la aplicación.
 
 El directorio `docs` contiene la documentación complementaria del proyecto.
+
+El directorio `supabase` contiene los scripts SQL y las instrucciones de configuración de la base de datos.
 
 ## Pruebas y validación
 
@@ -428,6 +442,8 @@ El proyecto se encuentra en fase de desarrollo y validación académica.
 - Ausencia de un sistema de edición de avisos.
 - Validación formal con usuarios pendiente.
 - Evaluación del impacto ambiental y social pendiente.
+- Validación de la instalación completa en una nueva instancia de Supabase pendiente.
+- Revisión de permisos de tablas, actualización de avisos y restricciones de Storage pendiente (véase [manual de Supabase](supabase/README.md)).
 
 ## Futuras mejoras
 
