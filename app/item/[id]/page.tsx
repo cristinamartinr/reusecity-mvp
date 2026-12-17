@@ -36,7 +36,7 @@ function isExpiredByDate(expiresAt: string | null) {
   if (!expiresAt) return false;
   const expiresMs = new Date(expiresAt).getTime();
   if (Number.isNaN(expiresMs)) return false;
-  return expiresMs < Date.now();
+  return expiresMs <= Date.now();
 }
 
 function timeLeft(expiresAt: string | null) {
@@ -74,7 +74,9 @@ export default function ItemDetailPage({
 
       const { data, error } = await supabase
         .from("item_reports")
-        .select("id,title,description,photo_url,lat,lng,status,created_at,expires_at")
+        .select(
+          "id,title,description,photo_url,lat,lng,status,created_at,expires_at"
+        )
         .eq("id", id)
         .single();
 
@@ -93,42 +95,101 @@ export default function ItemDetailPage({
   }, [params]);
 
   const markAsRemoved = async () => {
-    if (!item) return;
+    if (!item || updating) return;
 
-    const ok = window.confirm("¿Marcar este aviso como 'ya no está'?");
+    if (
+      item.status !== "AVAILABLE" ||
+      isExpiredByDate(item.expires_at)
+    ) {
+      setMsg("El aviso ya no está disponible o ha caducado.");
+      return;
+    }
+
+    const ok = window.confirm(
+      "¿Marcar este aviso como 'ya no está'?"
+    );
+
     if (!ok) return;
 
     setUpdating(true);
     setMsg(null);
 
-    const { error } = await supabase
-      .from("item_reports")
-      .update({ status: "REMOVED" })
-      .eq("id", item.id);
+    try {
+      const response = await fetch("/api/items/retirar", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: item.id,
+        }),
+      });
 
-    if (error) {
-      setMsg("No se pudo actualizar el aviso: " + error.message);
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok || result?.success !== true) {
+        if (response.status === 409) {
+          const { data: updatedItem, error: refreshError } =
+            await supabase
+              .from("item_reports")
+              .select(
+                "id,title,description,photo_url,lat,lng,status,created_at,expires_at"
+              )
+              .eq("id", item.id)
+              .maybeSingle();
+
+          if (!refreshError) {
+            setItem(updatedItem as ItemReport | null);
+          }
+        }
+
+        throw new Error(
+          typeof result?.message === "string"
+            ? result.message
+            : "No se ha podido retirar el aviso. Inténtalo más tarde."
+        );
+      }
+
+      window.location.href = "/lista?removed=1";
+
+    } catch (error) {
+      setMsg(
+        error instanceof Error
+          ? error.message
+          : "Se ha producido un error inesperado."
+      );
+
       setUpdating(false);
-      return;
     }
-
-    window.location.href = "/lista?removed=1";
   };
 
   const expired =
     item != null &&
-    (item.status === "EXPIRED" || isExpiredByDate(item.expires_at));
+    (item.status === "EXPIRED" ||
+      isExpiredByDate(item.expires_at));
 
-  const visualStatus = item ? (expired ? "EXPIRED" : item.status) : "";
+  const visualStatus = item
+    ? expired
+      ? "EXPIRED"
+      : item.status
+    : "";
 
   const canMarkAsRemoved =
-    item != null && item.status === "AVAILABLE" && !expired;
+    item != null &&
+    item.status === "AVAILABLE" &&
+    !expired;
 
   const cleanTitle = item?.title?.trim() || "";
   const cleanDescription = item?.description?.trim() || "";
-  const mainLabel = cleanTitle || cleanDescription || "Objeto reutilizable";
+
+  const mainLabel =
+    cleanTitle ||
+    cleanDescription ||
+    "Objeto reutilizable";
+
   const showDescription =
-    !!cleanDescription && cleanDescription !== cleanTitle;
+    !!cleanDescription &&
+    cleanDescription !== cleanTitle;
 
   return (
     <main style={styles.main}>
@@ -136,6 +197,7 @@ export default function ItemDetailPage({
         <Link href="/lista" className="back-link">
           ← Lista
         </Link>
+
         <Link href="/mapa" className="back-link">
           ← Mapa
         </Link>
@@ -144,9 +206,16 @@ export default function ItemDetailPage({
       <h1 style={styles.h1}>Detalle del aviso</h1>
 
       {loading ? <p>Cargando…</p> : null}
-      {msg ? <p style={styles.msg}>{msg}</p> : null}
 
-      {!loading && !item ? <p>No se encontró el aviso.</p> : null}
+      {msg ? (
+        <p style={styles.msg} role="alert">
+          {msg}
+        </p>
+      ) : null}
+
+      {!loading && !item ? (
+        <p>No se encontró el aviso.</p>
+      ) : null}
 
       {item ? (
         <article style={styles.card}>
@@ -157,31 +226,47 @@ export default function ItemDetailPage({
               style={styles.image}
             />
           ) : (
-            <div style={styles.imagePlaceholder}>Sin foto</div>
+            <div style={styles.imagePlaceholder}>
+              Sin foto
+            </div>
           )}
 
           <div style={styles.metaRow}>
-            <strong style={styles.title}>{mainLabel}</strong>
-            <span style={styles.badge}>{visualStatus}</span>
+            <strong style={styles.title}>
+              {mainLabel}
+            </strong>
+
+            <span style={styles.badge}>
+              {visualStatus}
+            </span>
           </div>
 
-          <p style={styles.time}>Publicado {timeAgo(item.created_at)}</p>
+          <p style={styles.time}>
+            Publicado {timeAgo(item.created_at)}
+          </p>
 
           {item.expires_at ? (
             <p style={{ ...styles.expiry, fontWeight: 600 }}>
-                {timeLeft(item.expires_at)}
+              {timeLeft(item.expires_at)}
             </p>
-            ) : null}
+          ) : null}
 
           {showDescription ? (
-            <p style={styles.description}>{cleanDescription}</p>
+            <p style={styles.description}>
+              {cleanDescription}
+            </p>
           ) : null}
 
           {(item.lat != null || item.lng != null) && (
             <p style={styles.coords}>
               Coordenadas:{" "}
-              {item.lat != null ? item.lat.toFixed(5) : "—"},{" "}
-              {item.lng != null ? item.lng.toFixed(5) : "—"}
+              {item.lat != null
+                ? item.lat.toFixed(5)
+                : "—"}
+              ,{" "}
+              {item.lng != null
+                ? item.lng.toFixed(5)
+                : "—"}
             </p>
           )}
 
@@ -193,7 +278,9 @@ export default function ItemDetailPage({
                 disabled={updating}
                 style={styles.primaryBtn}
               >
-                {updating ? "Actualizando…" : "Ya no está"}
+                {updating
+                  ? "Actualizando…"
+                  : "Ya no está"}
               </button>
             ) : (
               <div style={styles.infoBox}>
@@ -214,16 +301,25 @@ const styles: Record<string, React.CSSProperties> = {
     maxWidth: 760,
     margin: "0 auto",
     padding: "48px 16px",
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
+    fontFamily:
+      "system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif",
   },
+
   topNav: {
     display: "flex",
     gap: 16,
     marginBottom: 8,
     flexWrap: "wrap",
   },
-  h1: { marginTop: 16, marginBottom: 20 },
-  msg: { color: "crimson" },
+
+  h1: {
+    marginTop: 16,
+    marginBottom: 20,
+  },
+
+  msg: {
+    color: "crimson",
+  },
 
   card: {
     border: "1px solid #e5e5e5",
@@ -261,7 +357,10 @@ const styles: Record<string, React.CSSProperties> = {
     marginTop: 16,
   },
 
-  title: { fontSize: 22 },
+  title: {
+    fontSize: 22,
+  },
+
   badge: {
     fontSize: 12,
     padding: "4px 10px",
@@ -270,10 +369,27 @@ const styles: Record<string, React.CSSProperties> = {
     background: "#f6f6f6",
   },
 
-  time: { opacity: 0.7, marginTop: 8 },
-  expiry: { opacity: 0.7, marginTop: 6, fontSize: 14 },
-  description: { lineHeight: 1.6, marginTop: 16 },
-  coords: { marginTop: 16, fontSize: 14, opacity: 0.75 },
+  time: {
+    opacity: 0.7,
+    marginTop: 8,
+  },
+
+  expiry: {
+    opacity: 0.7,
+    marginTop: 6,
+    fontSize: 14,
+  },
+
+  description: {
+    lineHeight: 1.6,
+    marginTop: 16,
+  },
+
+  coords: {
+    marginTop: 16,
+    fontSize: 14,
+    opacity: 0.75,
+  },
 
   actions: {
     marginTop: 20,
