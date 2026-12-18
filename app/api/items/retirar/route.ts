@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 
@@ -19,6 +20,36 @@ function errorResponse(
 
 export async function POST(request: Request) {
   try {
+    // 0. Protección frente al abuso de peticiones
+    const rateLimit = await checkRateLimit(request, "remove");
+
+    if (!rateLimit.allowed) {
+      if (rateLimit.reason === "RATE_LIMIT_EXCEEDED") {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Has realizado demasiados intentos de retirada. Espera unos minutos antes de volver a intentarlo.",
+            code: "RATE_LIMIT_EXCEEDED",
+            retryAfter: rateLimit.retryAfter,
+          },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(rateLimit.retryAfter),
+              "Cache-Control": "no-store",
+            },
+          }
+        );
+      }
+
+      return errorResponse(
+        "El servicio de retirada no está disponible temporalmente. Inténtalo más tarde.",
+        "RATE_LIMIT_UNAVAILABLE",
+        503
+      );
+    }
+
     // 1. Validación de la petición
     const body = await request.json().catch(() => null);
     const id = body?.id;

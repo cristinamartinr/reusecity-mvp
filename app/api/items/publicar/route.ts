@@ -4,6 +4,7 @@ import sharp from "sharp";
 
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { moderateImage } from "@/lib/moderation";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,36 @@ function errorResponse(
 
 export async function POST(request: Request) {
   try {
+    // 0. Protección frente al abuso de peticiones
+    const rateLimit = await checkRateLimit(request, "publish");
+
+    if (!rateLimit.allowed) {
+      if (rateLimit.reason === "RATE_LIMIT_EXCEEDED") {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Has realizado demasiados intentos de publicación. Espera unos minutos antes de volver a intentarlo.",
+            code: "RATE_LIMIT_EXCEEDED",
+            retryAfter: rateLimit.retryAfter,
+          },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(rateLimit.retryAfter),
+              "Cache-Control": "no-store",
+            },
+          }
+        );
+      }
+
+      return errorResponse(
+        "El servicio de publicación no está disponible temporalmente. Inténtalo más tarde.",
+        "RATE_LIMIT_UNAVAILABLE",
+        503
+      );
+    }
+
     // 1. Validación de la petición
     const contentType = request.headers.get("content-type");
 
@@ -262,7 +293,6 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: true,
-        message: "Aviso publicado correctamente.",
       },
       { status: 201 }
     );

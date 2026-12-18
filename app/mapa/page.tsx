@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
@@ -42,7 +42,6 @@ export default function MapaPage() {
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
-  const [hasTriedAutoLocation, setHasTriedAutoLocation] = useState(false);
 
   const defaultCenter = useMemo(() => ({ lat: 37.3891, lng: -5.9845 }), []);
   const mapCenter = userLocation ?? defaultCenter;
@@ -76,7 +75,7 @@ export default function MapaPage() {
     load();
   }, []);
 
-  const requestLocation = (isAutomatic = false) => {
+  const requestLocation = useCallback((isAutomatic = false) => {
     if (!navigator.geolocation) {
       if (!isAutomatic) {
         setGeoMsg("Tu navegador no soporta geolocalización.");
@@ -110,14 +109,13 @@ export default function MapaPage() {
         timeout: 10000,
       }
     );
-  };
+  }, []);
 
   useEffect(() => {
-    if (hasTriedAutoLocation) return;
-
-    setHasTriedAutoLocation(true);
-    requestLocation(true);
-  }, [hasTriedAutoLocation]);
+    // Permite cancelar el intento programado durante la limpieza del efecto.
+    const timer = window.setTimeout(() => requestLocation(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [requestLocation]);
 
   const useMyLocation = () => {
     setGeoMsg(null);

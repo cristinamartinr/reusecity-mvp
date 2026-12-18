@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -134,7 +134,6 @@ function ListaContent() {
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
-  const [hasTriedAutoLocation, setHasTriedAutoLocation] = useState(false);
   const [freshness, setFreshness] = useState<FreshnessFilter>("all");
 
   /**
@@ -176,7 +175,7 @@ function ListaContent() {
    * Solicita la ubicación del usuario.
    * Si se obtiene, la lista se ordena por cercanía.
    */
-  const requestLocation = (isAutomatic = false) => {
+  const requestLocation = useCallback((isAutomatic = false) => {
     if (!navigator.geolocation) {
       if (!isAutomatic) {
         setGeoMsg("Tu navegador no soporta geolocalización.");
@@ -210,17 +209,16 @@ function ListaContent() {
         timeout: 10000,
       }
     );
-  };
+  }, []);
 
   /**
    * Intenta obtener ubicación automáticamente una vez al cargar la pantalla.
    */
   useEffect(() => {
-    if (hasTriedAutoLocation) return;
-
-    setHasTriedAutoLocation(true);
-    requestLocation(true);
-  }, [hasTriedAutoLocation]);
+    // Permite cancelar el intento programado durante la limpieza del efecto.
+    const timer = window.setTimeout(() => requestLocation(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [requestLocation]);
 
   const updateMyLocation = () => {
     setGeoMsg(null);
