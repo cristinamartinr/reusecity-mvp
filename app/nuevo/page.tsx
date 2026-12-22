@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import exifr from "exifr";
-import { supabase } from "@/lib/supabaseClient";
 
 const LocationPicker = dynamic(
   () => import("@/components/LocationPicker"),
@@ -93,10 +92,17 @@ async function removeImageMetadata(file: File): Promise<File> {
   const bitmap = await createImageBitmap(file);
 
   try {
-    const canvas = document.createElement("canvas");
+      const canvas = document.createElement("canvas");
 
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
+      const maxDimension = 1600;
+
+      const scale = Math.min(
+      1,
+      maxDimension / Math.max(bitmap.width, bitmap.height)
+      );
+
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
 
     const context = canvas.getContext("2d");
 
@@ -104,7 +110,16 @@ async function removeImageMetadata(file: File): Promise<File> {
       throw new Error("No se pudo procesar la imagen");
     }
 
-    context.drawImage(bitmap, 0, 0);
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      context.drawImage(
+      bitmap,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+      );
 
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
@@ -314,29 +329,17 @@ export default function NuevoPage() {
   }
 
   async function handleSubmit() {
-    if (
-      submittingRef.current ||
-      loading ||
-      processingPhoto ||
-      gettingLocation
-    ) {
+    if (submittingRef.current || loading || processingPhoto || gettingLocation) {
       return;
     }
 
     if (!photo) {
-      showMessage(
-        "Añade una fotografía del objeto.",
-        "error"
-      );
+      showMessage("Añade una fotografía del objeto.", "error");
       return;
     }
 
     const selectedLocation = locationRef.current;
-
-    if (
-      !selectedLocation ||
-      !validCoordinates(selectedLocation)
-    ) {
+    if (!selectedLocation || !validCoordinates(selectedLocation)) {
       showMessage(
         "Indica dónde se encuentra el objeto antes de publicar.",
         "error"
@@ -344,59 +347,55 @@ export default function NuevoPage() {
       return;
     }
 
+    if (photo.size > 3 * 1024 * 1024) {
+      showMessage(
+        "La fotografía supera el tamaño máximo de 3 MB. Selecciona otra imagen.",
+        "error"
+      );
+      return;
+    }
+
+    if (title.trim().length > 120 || description.trim().length > 1000) {
+      showMessage("El título o la descripción son demasiado largos.", "error");
+      return;
+    }
+
     submittingRef.current = true;
     setLoading(true);
-    setMessage(null);
+    showMessage("Comprobando la fotografía y publicando el objeto…", "info");
 
     try {
-      const fileName = `items/${crypto.randomUUID()}-${photo.name}`;
+      const formData = new FormData();
+      formData.append("photo", photo, "photo.jpg");
+      formData.append("title", title.trim());
+      formData.append("description", description.trim());
+      formData.append("lat", String(selectedLocation.lat));
+      formData.append("lng", String(selectedLocation.lng));
 
-      const { error: uploadError } = await supabase.storage
-        .from("item-photos")
-        .upload(fileName, photo);
+      const response = await fetch("/api/items/publicar", {
+        method: "POST",
+        body: formData,
+      });
+      const result = await response.json().catch(() => null);
 
-      if (uploadError) {
-        throw new Error(
-          "No se pudo subir la fotografía: " + uploadError.message
-        );
+      if (response.status === 413) {
+        throw new Error("La fotografía supera el tamaño máximo permitido.");
       }
 
-      const { data } = supabase.storage
-        .from("item-photos")
-        .getPublicUrl(fileName);
-
-      const { error: insertError } = await supabase
-        .from("item_reports")
-        .insert([
-          {
-            title: title.trim() || null,
-            description: description.trim() || null,
-            photo_url: data.publicUrl,
-            lat: selectedLocation.lat,
-            lng: selectedLocation.lng,
-            status: "AVAILABLE",
-            created_at: new Date().toISOString(),
-            expires_at: new Date(
-              Date.now() + 24 * 60 * 60 * 1000
-            ).toISOString(),
-          },
-        ]);
-
-      if (insertError) {
+      if (!response.ok || result?.success !== true) {
         throw new Error(
-          "No se pudo publicar el objeto: " + insertError.message
+          typeof result?.message === "string"
+            ? result.message
+            : "No se ha podido publicar el objeto. Inténtalo más tarde."
         );
       }
 
       router.push("/lista?created=1");
     } catch (error) {
       showMessage(
-        error instanceof Error
-          ? error.message
-          : "Se ha producido un error inesperado.",
+        error instanceof Error ? error.message : "Se ha producido un error inesperado.",
         "error"
       );
-
       submittingRef.current = false;
       setLoading(false);
     }

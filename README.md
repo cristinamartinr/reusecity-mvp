@@ -31,7 +31,9 @@ El proyecto se desarrolla en el marco del Trabajo de Fin de Grado (TFG) de la Un
 - Obtención de la ubicación mediante la geolocalización del navegador.
 - Selección manual de la ubicación sobre el mapa.
 - Conversión de imágenes HEIC a JPG en el cliente, sujeta a compatibilidad.
-- Procesamiento de imágenes antes de su almacenamiento.
+- Normalización JPEG y eliminación de metadatos en cliente y servidor mediante Sharp.
+- Moderación preventiva de fotografías con `omni-moderation-latest` antes de almacenarlas.
+- Publicación mediante `POST /api/items/publicar`, con bloqueo preventivo si falla la moderación.
 - Redondeo de coordenadas para reducir la precisión de la ubicación publicada.
 
 ### Gestión del ciclo de vida de los avisos
@@ -46,7 +48,7 @@ Los avisos pueden encontrarse en los siguientes estados:
 
 Los avisos tienen un periodo de vigencia de 24 horas desde su publicación.
 
-La caducidad se gestiona automáticamente mediante tareas programadas en Supabase.
+La caducidad se gestiona automáticamente mediante tareas programadas en Supabase. La retirada se realiza mediante `POST /api/items/retirar`, condicionada al estado AVAILABLE y a la vigencia del aviso.
 
 ### Alertas por zona
 
@@ -88,6 +90,8 @@ La recepción de notificaciones depende de la compatibilidad del navegador y de 
 | OpenStreetMap | Información cartográfica. |
 | exifr | Lectura de metadatos EXIF. |
 | heic2any | Conversión de imágenes HEIC. |
+| Sharp | Normalización de imágenes en servidor. |
+| OpenAI Moderation API | Clasificación preventiva de fotografías. |
 | web-push | Envío de notificaciones Web Push. |
 | Service Worker | Recepción de notificaciones en el navegador. |
 | Netlify | Despliegue y ejecución de tareas programadas. |
@@ -116,6 +120,8 @@ Las operaciones privilegiadas se realizan desde el servidor, evitando exponer la
 - npm.
 - Git.
 - Un proyecto configurado en Supabase.
+- Una clave de OpenAI autorizada para moderación.
+- Un secreto HMAC independiente.
 - Un par de claves VAPID para las notificaciones Web Push.
 
 ### Clonar el repositorio
@@ -161,6 +167,10 @@ Completar las variables con los valores correspondientes a la infraestructura ut
 | VAPID_SUBJECT | Identificación del emisor de notificaciones. |
 | CRON_SECRET_KEY | Clave privada de autorización del procesamiento automático. |
 | PUSH_TEST_SECRET | Clave privada para las operaciones internas de prueba. |
+| OPENAI_API_KEY | Clave privada restringida a moderación. |
+| RATE_LIMIT_SECRET | Secreto HMAC de 32 bytes, representado por 64 caracteres hexadecimales. |
+
+Generar el secreto con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` y guardarlo únicamente en el entorno privado.
 
 Las variables con el prefijo `NEXT_PUBLIC_` pueden estar disponibles en el cliente.
 
@@ -176,18 +186,23 @@ Para ejecutar una instancia independiente de ReUseCity es necesario crear un nue
 
 El directorio `supabase/` contiene los siguientes recursos:
 
-- [`schema.sql`](supabase/schema.sql): estructura de las cinco tablas, restricciones, índices, funciones, triggers, permisos y políticas RLS y de Storage.
+- [`schema.sql`](supabase/schema.sql): estructura de las seis tablas, restricciones, índices, funciones, triggers, permisos y políticas RLS y de Storage.
 - [`caducidad.sql`](supabase/caducidad.sql): configuración de la tarea programada de caducidad automática.
+- `pec4_rate_limit.sql`: migración incremental de contadores y limpieza.
+- `pec4_seguridad.sql`: retirada de políticas públicas de escritura.
+- `pec4_seguridad_rollback.sql`: reversión de esas políticas.
 - [Manual de configuración de Supabase](supabase/README.md): instrucciones detalladas de instalación.
 
 El orden de configuración es el siguiente:
 
 1. Crear un nuevo proyecto de Supabase.
 2. Crear el bucket público `item-photos`.
-3. Ejecutar `supabase/schema.sql` en el SQL Editor del nuevo proyecto.
+3. Habilitar `pg_cron` y ejecutar `supabase/schema.sql` en el SQL Editor del nuevo proyecto.
 4. Habilitar la autenticación anónima.
-5. Habilitar la extensión `pg_cron` y ejecutar `supabase/caducidad.sql`.
+5. Ejecutar `supabase/caducidad.sql`.
 6. Completar las variables de entorno con los valores del nuevo proyecto y realizar las comprobaciones indicadas en el manual.
+
+En instalaciones nuevas, no es necesario ejecutar las migraciones PEC4 por separado: el esquema ya incorpora sus cambios. Para actualizar una instalación existente, seguir el manual de Supabase.
 
 La configuración de las variables de entorno no sustituye la creación del modelo de datos, las funciones y las políticas de seguridad necesarias.
 
@@ -215,6 +230,8 @@ npm run build
 npm run start
 ```
 
+En producción local, los endpoints de escritura requieren la cabecera de IP de Netlify; utilizar `npm run dev` para probarlos localmente.
+
 ## Despliegue en Netlify
 
 El despliegue de ReUseCity se realiza mediante la integración del repositorio GitHub con Netlify.
@@ -228,6 +245,8 @@ Para configurar una instancia independiente es necesario:
 5. Comprobar el funcionamiento de la aplicación y de las tareas programadas.
 
 Las credenciales privadas deben configurarse en el entorno de ejecución de Netlify y no en el código fuente.
+
+La versión PEC4 requiere `OPENAI_API_KEY` y `RATE_LIMIT_SECRET` en el entorno de ejecución. La identificación mediante `x-nf-client-connection-ip` está pendiente de validación en Netlify. No activar las restricciones de escritura de una instalación existente hasta verificar los nuevos endpoints.
 
 ### Procesamiento automático de notificaciones
 
@@ -268,6 +287,9 @@ reusecity-mvp/
 ├── app/
 │   ├── alertas/
 │   ├── api/
+│   │   ├── items/
+│   │   │   ├── publicar/route.ts
+│   │   │   └── retirar/route.ts
 │   │   ├── push/
 │   │   └── test/
 │   ├── item/[id]/
@@ -289,6 +311,8 @@ reusecity-mvp/
 │   ├── CHANGELOG.md
 │   └── TEST.md
 ├── lib/
+│   ├── moderation.ts
+│   └── rateLimit.ts
 ├── netlify/
 │   └── functions/
 │       └── procesar-alertas.mts
@@ -296,6 +320,9 @@ reusecity-mvp/
 ├── supabase/
 │   ├── schema.sql
 │   ├── caducidad.sql
+│   ├── pec4_rate_limit.sql
+│   ├── pec4_seguridad.sql
+│   ├── pec4_seguridad_rollback.sql
 │   └── README.md
 ├── .env.example
 ├── .gitignore
@@ -375,6 +402,10 @@ El origen de estos mensajes queda pendiente de revisión.
 
 También se ha comprobado en producción local la disponibilidad del endpoint `/api/test` y el bloqueo de acceso a la pantalla `/prueba-push`.
 
+### Pruebas PEC4
+
+Se han realizado pruebas locales de publicación, rechazo de imágenes, fallo de moderación, retirada y control de peticiones (P31–P34). Quedan pendientes las pruebas de acceso directo tras la migración RLS y la validación en Netlify.
+
 ## Datos de prueba
 
 Durante el desarrollo se han utilizado avisos de prueba distribuidos en diferentes ubicaciones geográficas para comprobar el funcionamiento del mapa, el listado y las alertas por proximidad.
@@ -395,6 +426,8 @@ El diseño de ReUseCity incorpora las siguientes medidas:
 - Protección del endpoint de procesamiento automático mediante una clave privada.
 - Restricción de las herramientas internas de prueba al entorno de desarrollo.
 - Información sobre normas de uso y privacidad accesible desde la aplicación.
+
+En PEC4 se incorporan moderación de fotografías (no de título o descripción), validación y escritura en servidor y limitación por identificador HMAC-SHA256 de la IP. Se permiten cinco intentos de publicación y diez de retirada por ventana fija de diez minutos, incluidos los inválidos. El exceso devuelve HTTP 429 con Retry-After; los fallos del control devuelven HTTP 503. Los contadores se limpian cada hora cuando su ventana tiene más de 24 horas. Los identificadores son seudonimizados, no anónimos. La fotografía normalizada se envía al proveedor de moderación, sin adjuntar coordenadas ni campos de texto.
 
 Durante la PEC3 se ha revisado la exclusión de archivos de entorno del control de versiones y se han realizado comprobaciones sobre el histórico de Git.
 
@@ -420,6 +453,7 @@ El desarrollo de ReUseCity se ha organizado en diferentes fases:
 | MVP inicial | Publicación de avisos, mapa, listado y consulta por proximidad. |
 | PEC2 | Persistencia de alertas, autenticación anónima, caducidad automática y notificaciones Web Push. |
 | PEC3 | Rediseño de la experiencia de usuario, navegación inferior, nueva pantalla Explorar, simplificación de la publicación y selección manual de ubicación. |
+| PEC4 | Moderación preventiva de imágenes, endpoints de escritura, rate limiting y restricciones RLS preparadas. |
 
 El histórico de cambios se recoge en:
 
@@ -427,7 +461,7 @@ El histórico de cambios se recoge en:
 
 ## Estado del proyecto
 
-Versión académica correspondiente a la PEC3 del TFG.
+Versión académica PEC4 en desarrollo (18/12/2026). Los cambios de seguridad se han validado localmente; el despliegue y el cierre de políticas de producción siguen pendientes.
 
 La aplicación dispone de un prototipo funcional que permite publicar, consultar y localizar objetos reutilizables, así como configurar alertas geográficas y recibir notificaciones.
 
@@ -438,7 +472,8 @@ El proyecto se encuentra en fase de desarrollo y validación académica.
 - Compatibilidad variable con determinados formatos de imagen HEIC.
 - Dependencia de los permisos de geolocalización del navegador.
 - Dependencia de la compatibilidad del navegador con Web Push.
-- Ausencia de un sistema de moderación preventiva de imágenes y contenidos.
+- Moderación automática limitada a fotografías, susceptible de errores de clasificación y dependiente de un servicio externo.
+- Rate limiting por IP: redes compartidas pueden compartir cuota y las ventanas fijas permiten ráfagas en sus límites. No impide todos los abusos ni autentica al autor de una retirada.
 - Ausencia de un sistema de edición de avisos.
 - Validación formal con usuarios pendiente.
 - Evaluación del impacto ambiental y social pendiente.
@@ -451,7 +486,7 @@ El proyecto se encuentra en fase de desarrollo y validación académica.
 - Evaluación de la experiencia de usuario.
 - Desarrollo de un piloto de barrio.
 - Definición y evaluación de indicadores de impacto.
-- Incorporación de mecanismos de moderación de contenidos.
+- Evaluación y mejora de la moderación, incluida la posible revisión de contenidos textuales.
 - Integración de fuentes de datos abiertos.
 - Mejora continua de la accesibilidad y el rendimiento.
 

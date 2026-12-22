@@ -8,6 +8,9 @@ Este directorio contiene los scripts SQL y las instrucciones necesarias para con
 |---|---|
 | `schema.sql` | Estructura de la base de datos, restricciones, índices, funciones, triggers, permisos y políticas de acceso. |
 | `caducidad.sql` | Configuración de la tarea programada para la caducidad automática de publicaciones. |
+| `pec4_rate_limit.sql` | Migración incremental del control de peticiones. |
+| `pec4_seguridad.sql` | Eliminación de políticas públicas de escritura de avisos y fotografías. |
+| `pec4_seguridad_rollback.sql` | Restauración de las políticas anteriores. |
 | `README.md` | Instrucciones de instalación y configuración de Supabase. |
 
 ## 2. Requisitos previos
@@ -36,6 +39,8 @@ Las políticas de acceso correspondientes se encuentran incluidas en el fichero 
 
 ## 4. Creación de la estructura de la base de datos
 
+Antes de ejecutar el esquema, habilitar `pg_cron` desde el panel de Supabase.
+
 1. Acceder al SQL Editor del nuevo proyecto de Supabase.
 2. Crear una nueva consulta.
 3. Copiar el contenido completo del fichero `schema.sql`.
@@ -49,6 +54,7 @@ El script incluye las siguientes tablas:
 - `push_subscriptions`: suscripciones a notificaciones push.
 - `push_notification_jobs`: trabajos de notificación pendientes de procesamiento.
 - `push_notification_deliveries`: seguimiento de los envíos individuales de notificaciones.
+- `api_rate_limits`: contadores seudonimizados de peticiones por acción y ventana temporal.
 
 También incluye las restricciones de integridad, relaciones entre tablas, índices, funciones de procesamiento de notificaciones, triggers, permisos y políticas de seguridad a nivel de fila (RLS).
 
@@ -64,13 +70,15 @@ ReUseCity utiliza este mecanismo para identificar a los usuarios que configuran 
 
 Para activar la caducidad automática de las publicaciones:
 
-1. Habilitar la extensión `pg_cron` desde el panel de administración de Supabase.
+1. Confirmar que la extensión `pg_cron` está habilitada.
 2. Acceder al SQL Editor.
 3. Copiar y ejecutar el contenido del fichero `caducidad.sql`.
 
 Este script configura una tarea programada denominada `reusecity-expire-items`, que se ejecuta cada minuto.
 
 La tarea actualiza el estado de las publicaciones de `AVAILABLE` a `EXPIRED` cuando se alcanza su fecha de caducidad. Las publicaciones marcadas como `REMOVED` no se modifican.
+
+El esquema también programa `reusecity-clean-rate-limits` en el minuto 15 de cada hora para eliminar ventanas con más de 24 horas de antigüedad.
 
 ## 7. Configuración de las variables de entorno
 
@@ -92,19 +100,36 @@ Para completar la configuración de las notificaciones push y su procesamiento a
 
 Una vez completada la configuración, se recomienda verificar:
 
-- La existencia de las cinco tablas de ReUseCity.
+- La existencia de las seis tablas de ReUseCity.
 - La activación de RLS en todas las tablas.
 - La existencia del bucket `item-photos` y sus políticas de acceso.
 - La activación de la autenticación anónima.
-- La existencia y activación de la tarea programada de caducidad.
+- La existencia y activación de las dos tareas programadas.
+- La función `check_api_rate_limit(text,text)` ejecutable por service_role y no por anon ni authenticated.
+- Lectura pública de avisos y fotografías, sin políticas públicas de inserción o actualización de avisos ni de inserción de fotografías.
+- Respuestas 429 y Retry-After al superar los límites, y 503 ante fallos del control.
 - La conexión de la aplicación con el nuevo proyecto de Supabase.
 - El funcionamiento de la publicación de objetos, las zonas de interés y las notificaciones push.
 
 Las pruebas funcionales realizadas durante el desarrollo se encuentran documentadas en `docs/TEST.md`.
 
-## 9. Alcance y limitaciones
+## 9. Actualización de una instalación existente (PEC3 a PEC4)
 
-El fichero `schema.sql` se ha elaborado mediante la extracción de los metadatos de la base de datos utilizada durante el desarrollo de ReUseCity, a fecha de 1 de diciembre de 2026.
+No ejecutar `schema.sql` sobre una instalación existente. Realizar una copia de seguridad y coordinar el cambio con el despliegue de la aplicación.
+
+1. Habilitar `pg_cron` si no está activo y ejecutar `pec4_rate_limit.sql` si aún no se ha aplicado.
+2. Configurar las variables privadas `OPENAI_API_KEY` y `RATE_LIMIT_SECRET` según el README principal.
+3. Desplegar la versión PEC4 y comprobar publicación, retirada, moderación y control de peticiones, incluida la identificación de clientes en Netlify.
+4. Ejecutar `pec4_seguridad.sql` únicamente tras validar los endpoints. Comprobar que la lectura pública sigue disponible y que las escrituras directas con roles públicos se rechazan.
+5. Realizar pruebas de regresión, incluidas las notificaciones.
+
+Si es imprescindible volver a la versión anterior, coordinar la restauración de las políticas mediante `pec4_seguridad_rollback.sql` con el despliegue anterior. Esta reversión reabre las escrituras directas y elimina la protección efectiva contra la elusión de la moderación; no utilizarla como configuración habitual. La infraestructura de contadores puede permanecer instalada.
+
+En una instalación nueva, `schema.sql` ya incorpora los cambios de las dos migraciones PEC4. Solo se ejecuta adicionalmente `caducidad.sql`.
+
+## 10. Alcance y limitaciones
+
+El fichero `schema.sql` se ha elaborado mediante la extracción de los metadatos de la base de datos utilizada durante el desarrollo de ReUseCity, a fecha de 1 de diciembre de 2026 y actualizado el 18 de diciembre con las medidas PEC4.
 
 Su finalidad es facilitar la reproducción del entorno y documentar la estructura implementada durante el TFG.
 
@@ -113,9 +138,8 @@ No se incluyen datos de usuarios, publicaciones, fotografías, suscripciones rea
 Durante la revisión de la configuración se han identificado algunos aspectos susceptibles de mejora:
 
 - Restricción de los permisos de las tablas siguiendo el principio de mínimo privilegio.
-- Limitación de las operaciones de actualización sobre las publicaciones.
 - Configuración de restricciones de tamaño y tipos de archivo en Storage.
 
-Estos aspectos se mantienen como posibles mejoras posteriores, conservando la configuración existente durante la PEC3.
+Se conservan los permisos de tabla anteriores fuera del control de contadores. El esquema PEC4 elimina las tres políticas públicas de escritura indicadas, pero la migración de seguridad sobre producción todavía no se ha aplicado. La limpieza de contadores está programada, pendiente de verificar su ejecución efectiva.
 
 Aunque la aplicación se encuentra desplegada y se han realizado pruebas funcionales sobre el entorno existente, la ejecución completa del procedimiento de instalación en una nueva instancia de Supabase queda pendiente de validación.
