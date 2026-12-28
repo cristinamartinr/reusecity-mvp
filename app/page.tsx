@@ -3,10 +3,14 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import Image from "next/image";
 import { supabase } from "@/lib/supabaseClient";
 
 const MapClient = dynamic(() => import("@/components/MapClient"), {
   ssr: false,
+  loading: () => (
+    <div className="explore-map-placeholder" role="status">Cargando mapa…</div>
+  ),
 });
 
 type ItemReport = {
@@ -25,6 +29,17 @@ const DEFAULT_CENTER = {
   lat: 37.3891,
   lng: -5.9845,
 };
+
+function canOptimizePhoto(src: string) {
+  try {
+    const url = new URL(src);
+    return url.origin === "https://pwzbmvzzmekpuabebrzn.supabase.co" &&
+      url.pathname.startsWith("/storage/v1/object/public/item-photos/") &&
+      !url.search;
+  } catch {
+    return false;
+  }
+}
 
 function isExpired(expiresAt: string | null) {
   if (!expiresAt) return false;
@@ -124,7 +139,8 @@ export default function HomePage() {
           </Link>
         </div>
 
-        {loading && <p>Cargando objetos…</p>}
+        <div className="explore-map-slot">
+        {loading && <div className="explore-map-placeholder" role="status">Cargando objetos…</div>}
 
         {error && <p role="alert">{error}</p>}
 
@@ -143,6 +159,7 @@ export default function HomePage() {
             )}
           </>
         )}
+        </div>
       </section>
 
       <section
@@ -163,7 +180,14 @@ export default function HomePage() {
           </div>
         )}
 
+        {loading && <span className="sr-only" role="status">Cargando objetos recientes…</span>}
         <div className="explore-items">
+          {loading && Array.from({ length: 4 }, (_, index) => (
+            <div className="explore-item explore-item-skeleton" key={index} aria-hidden="true">
+              <div className="explore-item-placeholder" />
+              <div className="explore-skeleton-lines"><span /><span /><span /></div>
+            </div>
+          ))}
           {recentItems.map((item) => {
             const title =
               item.title?.trim() ||
@@ -177,8 +201,13 @@ export default function HomePage() {
                 className="explore-item"
               >
                 {item.photo_url ? (
-                  <img
+                  <Image
                     src={item.photo_url}
+                    width={92}
+                    height={92}
+                    sizes="(max-width: 640px) 84px, 92px"
+                    loading="lazy"
+                    unoptimized={!canOptimizePhoto(item.photo_url)}
                     alt={title}
                     className="explore-item-image"
                   />
