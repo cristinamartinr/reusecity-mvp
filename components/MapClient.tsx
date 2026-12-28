@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   MapContainer,
@@ -31,20 +31,24 @@ type Props = {
 const userIcon = new L.Icon({
   iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
   shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
+  iconSize: [44, 44],
+  iconAnchor: [22, 44],
+  popupAnchor: [0, -38],
   shadowSize: [41, 41],
+  shadowAnchor: [12, 41],
+  className: "reusecity-map-marker",
 });
 
 const itemIcon = new L.Icon({
   iconUrl:
     "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png",
   shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
+  iconSize: [44, 44],
+  iconAnchor: [22, 44],
+  popupAnchor: [0, -38],
   shadowSize: [41, 41],
+  shadowAnchor: [12, 41],
+  className: "reusecity-map-marker",
 });
 
 function timeAgo(iso: string) {
@@ -87,7 +91,26 @@ export default function MapClient({
   userLocation,
   height = 520,
 }: Props) {
+  const [map, setMap] = useState<L.Map | null>(null);
+  const [zoomLimits, setZoomLimits] = useState({ min: false, max: false });
+
+  useEffect(() => {
+    if (!map) return;
+    const update = () => setZoomLimits({
+      min: map.getZoom() <= map.getMinZoom(),
+      max: map.getZoom() >= map.getMaxZoom(),
+    });
+    update();
+    map.on("zoomend zoomlevelschange", update);
+    return () => { map.off("zoomend zoomlevelschange", update); };
+  }, [map]);
+
   return (
+    <div>
+      <div className="reusecity-map-toolbar" role="group" aria-label="Controles de zoom del mapa">
+        <button type="button" aria-label="Acercar mapa" disabled={!map || zoomLimits.max} onClick={() => map?.zoomIn()}>+</button>
+        <button type="button" aria-label="Alejar mapa" disabled={!map || zoomLimits.min} onClick={() => map?.zoomOut()}>−</button>
+      </div>
     <div
       style={{
         height,
@@ -97,6 +120,9 @@ export default function MapClient({
       }}
     >
       <MapContainer
+        ref={setMap}
+        zoomControl={false}
+        className="reusecity-map"
         center={[center.lat, center.lng]}
         zoom={userLocation ? 15 : 13}
         scrollWheelZoom
@@ -113,6 +139,8 @@ export default function MapClient({
           <Marker
             position={[userLocation.lat, userLocation.lng]}
             icon={userIcon}
+            alt="Tu ubicación"
+            title="Tu ubicación"
           >
             <Popup>
               <strong>Tu ubicación</strong>
@@ -127,7 +155,13 @@ export default function MapClient({
             cleanTitle || cleanDescription || "Objeto reutilizable";
 
           return (
-            <Marker key={it.id} position={[it.lat, it.lng]} icon={itemIcon}>
+            <Marker
+              key={it.id}
+              position={[it.lat, it.lng]}
+              icon={itemIcon}
+              alt={`Aviso: ${mainLabel}`}
+              title={mainLabel}
+            >
               <Popup>
                 <div style={{ minWidth: 200 }}>
                   {it.photo_url ? (
@@ -163,7 +197,9 @@ export default function MapClient({
                   <Link
                     href={`/item/${it.id}`}
                     style={{
-                      display: "inline-block",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      minHeight: 44,
                       padding: "8px 10px",
                       borderRadius: 10,
                       border: "1px solid #ccc",
@@ -181,6 +217,7 @@ export default function MapClient({
           );
         })}
       </MapContainer>
+    </div>
     </div>
   );
 }

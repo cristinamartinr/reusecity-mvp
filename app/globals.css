@@ -564,3 +564,98 @@ button[style*="background: #111"] {
     height: 250px;
   }
 }
+
+/* PEC4 - Accesibilidad: mapa y navegación mediante teclado */
+.reusecity-map .leaflet-marker-icon.reusecity-map-marker {
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+/* Controles externos: no se superponen a los marcadores. */
+.reusecity-map-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px 4px 10px;
+}
+
+.reusecity-map-toolbar button {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #64748b;
+  border-radius: 10px;
+  background: #fff;
+  color: #172b20;
+  font-size: 24px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reusecity-map-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.reusecity-map .leaflet-popup-close-button {
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reusecity-map .leaflet-popup-content {
+  margin-top: 44px;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible,
+.reusecity-map .leaflet-marker-icon:focus-visible,
+.reusecity-map .leaflet-control a:focus-visible,
+.reusecity-map .leaflet-popup a:focus-visible {
+  outline: 3px solid #166534;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.publish-photo-picker:has(.publish-file-input:focus-visible) {
+  outline: 3px solid #166534;
+  outline-offset: 3px;
+}
+
+
+/* PEC4 - Rendimiento: reservar espacio durante la carga de Explorar. */
+.explore-map-slot {
+  min-height: 340px;
+}
+.explore-map-placeholder {
+  min-height: 340px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e2e8e5;
+  border-radius: 14px;
+  background: #f8faf9;
+  color: #475569;
+  font-size: 14px;
+}
+.explore-item-skeleton {
+  min-height: 118px;
+}
+.explore-skeleton-lines {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+}
+.explore-skeleton-lines span {
+  height: 12px;
+  border-radius: 6px;
+  background: #e2e8e5;
+}
+.explore-skeleton-lines span:last-child {
+  width: 60%;
+}
+@media (max-width: 640px) {
+  .explore-item-skeleton { min-height: 110px; }
+}
