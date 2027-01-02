@@ -1,6 +1,6 @@
 # Testing — ReUseCity
 
-Este documento recoge los escenarios de prueba y los resultados obtenidos durante las distintas fases de desarrollo de ReUseCity, desde el MVP inicial hasta la PEC3 del Trabajo de Fin de Grado (TFG).
+Este documento recoge los escenarios de prueba y los resultados obtenidos durante las distintas fases de desarrollo de ReUseCity, desde el MVP inicial hasta la PEC4 del Trabajo de Fin de Grado (TFG).
 
 ---
 
@@ -489,13 +489,81 @@ La función programada está configurada para ejecutarse cada cinco minutos. Se 
 
 ---
 
-## 9. Conclusiones
+## 9. Pruebas funcionales y técnicas — TFG PEC4
+
+### 9.1. Registro de pruebas y evidencias
+
+Se conserva la numeración original de las evidencias. Los resultados confirmados se distinguen de los casos cuyo inventario de capturas permite identificar el escenario, pero cuyo detalle debe contrastarse con la evidencia original. Las capturas se conservan en la documentación académica de la PEC4; una selección se incluye en el Anexo III de la memoria.
+
+| ID | Escenario | Resultado o evidencia identificada |
+| --- | --- | --- |
+| P19 | Avisos por proximidad | Correcto en las zonas probadas; no demuestra cobertura exhaustiva. |
+| P20 | Publicación con imagen aceptada | Correcto: publicación y registro en Supabase. |
+| P21 | Imagen rechazada | Correcto: HTTP 422 y ausencia del aviso en base de datos. |
+| P22 | Fallo de moderación simulado | Correcto: bloqueo preventivo mediante clave inválida; no simula todos los fallos posibles. |
+| P23 | Inserción directa | Evidencia identificada de bloqueo. |
+| P24 | Subida directa a Storage | Evidencia identificada de bloqueo. |
+| P25 | Actualización directa | Evidencia identificada de bloqueo RLS. |
+| P26 | Retirada mediante servidor | Correcto: retirada y cambio de estado. |
+| P27 | Retirada de aviso no disponible | Correcto en la comprobación de aviso caducado: HTTP 409. |
+| P31 | Límite de publicación | Evidencias de intentos, límite y contador. |
+| P32 | Límite de retirada | Evidencias de intentos, límite y contador. |
+| P33 | Fin de ventana temporal | Evidencias de recuperación de API y nuevos contadores. |
+| P34 | Errores del control de peticiones | Evidencias de respuestas de publicación y retirada y consulta Supabase. |
+| P35 | Publicación en Netlify | Evidencia de publicación. |
+| P36 | Control de peticiones en Netlify | Evidencias de límite y contador. |
+| P37 | Manipulación de cabeceras | Evidencias de prueba y contador; resultado detallado por revisar. |
+| P38 | Respuesta API | Evidencia denominada respuesta OK y consulta Supabase. |
+| P39 | Rechazo de fotografía | Evidencias de rechazo y consulta Supabase. |
+| P40 | Límite de retirada en Netlify | Evidencias de límite y contador. |
+| P41 | Publicación en producción | Evidencias de publicación y consulta Supabase. |
+| P42 | Retirada en producción | Evidencias de retirada y consulta Supabase. |
+| P43 | Publicación | Evidencias de publicación correcta y consulta Supabase. |
+| P44 | Retirada | Evidencias de retirada correcta y consulta Supabase. |
+| P45 | Conversión de imagen a JPEG | Evidencias de archivo original, previsualización, publicación y conversión; no acredita compatibilidad HEIC universal. |
+
+No se han identificado evidencias con los identificadores P28–P30 en el inventario facilitado; no se asigna un resultado a estos casos.
+
+### 9.2. Accesibilidad e incidencia INC-PEC4-01
+
+- Detección: 23/12/2026. Los marcadores ampliados podían solaparse con los controles de zoom.
+- Corrección: traslado de los controles fuera del mapa.
+- Validación: funcionamiento visual de los controles en escritorio y móvil; evaluación automática final del mapa de 100/100 frente a 96/100 inicial.
+- Estado: resuelta el 28/12/2026.
+
+La puntuación automática no acredita conformidad completa con WCAG. Quedan pendientes comprobaciones manuales adicionales.
+
+### 9.3. Rendimiento de Explorar
+
+Evaluación Lighthouse móvil sobre compilación local de producción:
+
+| Indicador | Inicial | Iteración 1 (seleccionada) | Iteración 2 |
+| --- | --- | --- | --- |
+| Rendimiento | 40 | 68 | 67 |
+| FCP | 1,8 s | 1,8 s | 1,8 s |
+| LCP | 84 s | 5,8 s | 5,4 s |
+| TBT | 430 ms | 410 ms | 480 ms |
+| CLS | 0,617 | 0 | 0 |
+| Speed Index | 3,5 s | 2,4 s | 2,4 s |
+| Transferencia | 16,38 MiB | 607 KiB | 606 KiB |
+
+Se mantiene la primera iteración por su simplicidad y ausencia de mejora global clara en la segunda. Los resultados corresponden a las condiciones de las evaluaciones realizadas.
+
+### 9.4. Validación móvil y despliegue
+
+Se comprobaron en un dispositivo iOS real la navegación, geolocalización, publicación, retirada, consulta por proximidad y acceso desde la pantalla de inicio. No se acredita una nueva validación de recepción Web Push en iOS.
+
+El 28/12/2026 finalizó correctamente `npm run build`, incluida la comprobación TypeScript. Persistieron los avisos no bloqueantes relativos a fs y zlib. Se integraron las mejoras finales en `main` (`cecf508`) y se realizaron comprobaciones básicas tras el despliegue en Netlify, confirmadas por la autora.
+
+---
+
+## 10. Conclusiones
 
 Las pruebas realizadas durante las distintas fases del desarrollo han permitido comprobar el funcionamiento de las principales funcionalidades de ReUseCity.
 
 La evolución del MVP ha incorporado mecanismos de persistencia, autenticación anónima, caducidad automática y notificaciones, así como mejoras en la navegación y el proceso de publicación.
 
-Las comprobaciones realizadas durante la PEC3 muestran que las principales funcionalidades desarrolladas son operativas en los escenarios probados.
+Las comprobaciones realizadas durante la PEC3 y PEC4 muestran que las principales funcionalidades desarrolladas son operativas en los escenarios probados.
 
 Se mantienen algunas limitaciones técnicas, especialmente relacionadas con la compatibilidad de determinados formatos de imagen.
 

@@ -31,7 +31,7 @@ El proyecto se desarrolla en el marco del Trabajo de Fin de Grado (TFG) de la Un
 - Obtención de la ubicación mediante la geolocalización del navegador.
 - Selección manual de la ubicación sobre el mapa.
 - Conversión de imágenes HEIC a JPG en el cliente, sujeta a compatibilidad.
-- Normalización JPEG y eliminación de metadatos en cliente y servidor mediante Sharp.
+- Normalización JPEG y eliminación de metadatos en cliente mediante canvas y en servidor mediante Sharp.
 - Moderación preventiva de fotografías con `omni-moderation-latest` antes de almacenarlas.
 - Publicación mediante `POST /api/items/publicar`, con bloqueo preventivo si falla la moderación.
 - Redondeo de coordenadas para reducir la precisión de la ubicación publicada.
@@ -72,6 +72,9 @@ La recepción de notificaciones depende de la compatibilidad del navegador y de 
 - Indicadores de foco en los enlaces de navegación.
 - Mensajes informativos, de confirmación y de error.
 - Alternativas visuales para imágenes no disponibles.
+- Marcadores ampliados y controles de zoom externos al mapa.
+- Miniaturas optimizadas mediante Next.js Image y espacios reservados durante la carga.
+- Acceso desde la pantalla de inicio en iOS.
 
 ## Stack tecnológico
 
@@ -98,7 +101,7 @@ La recepción de notificaciones depende de la compatibilidad del navegador y de 
 
 Las dependencias del proyecto se encuentran definidas en `package.json` y `package-lock.json`.
 
-La versión de Next.js utilizada durante la compilación de la PEC3 es la 16.4.6.
+La versión de Next.js utilizada en la versión funcional final es la 16.4.6.
 
 ## Arquitectura
 
@@ -246,7 +249,7 @@ Para configurar una instancia independiente es necesario:
 
 Las credenciales privadas deben configurarse en el entorno de ejecución de Netlify y no en el código fuente.
 
-La versión PEC4 requiere `OPENAI_API_KEY` y `RATE_LIMIT_SECRET` en el entorno de ejecución. La identificación mediante `x-nf-client-connection-ip` está pendiente de validación en Netlify. No activar las restricciones de escritura de una instalación existente hasta verificar los nuevos endpoints.
+La versión PEC4 requiere `OPENAI_API_KEY` y `RATE_LIMIT_SECRET` en el entorno de ejecución. El control de peticiones se ha comprobado en Netlify. No activar las restricciones de escritura de una instalación existente hasta verificar los nuevos endpoints.
 
 ### Procesamiento automático de notificaciones
 
@@ -368,7 +371,7 @@ Entre los escenarios de prueba se incluyen:
 - Comprobaciones visuales en dispositivos móviles y de escritorio.
 - Compilación de producción.
 
-La validación formal con usuarios y la evaluación del impacto mediante un piloto de barrio se contemplan como siguientes fases del proyecto.
+Las primeras pruebas exploratorias con usuarios se realizaron durante el MVP inicial. Una nueva evaluación formal de la versión final y el piloto de barrio quedan pendientes.
 
 ### Comprobación de disponibilidad de la API
 
@@ -404,7 +407,7 @@ También se ha comprobado en producción local la disponibilidad del endpoint `/
 
 ### Pruebas PEC4
 
-Se han realizado pruebas locales de publicación, rechazo de imágenes, fallo de moderación, retirada y control de peticiones (P31–P34). Quedan pendientes las pruebas de acceso directo tras la migración RLS y la validación en Netlify.
+Se han realizado pruebas de publicación, moderación, retirada, restricciones RLS y control de peticiones, tanto en local como en Netlify según el escenario. Se han completado comprobaciones funcionales en iOS real y evaluaciones Lighthouse. El mapa obtuvo 96/100 inicialmente y 100/100 tras las mejoras de accesibilidad; Explorar pasó de 40/100 a 68/100 en rendimiento. La compilación de producción del 28/12/2026 finalizó correctamente. Véase [TEST.md](docs/TEST.md).
 
 ## Datos de prueba
 
@@ -453,7 +456,7 @@ El desarrollo de ReUseCity se ha organizado en diferentes fases:
 | MVP inicial | Publicación de avisos, mapa, listado y consulta por proximidad. |
 | PEC2 | Persistencia de alertas, autenticación anónima, caducidad automática y notificaciones Web Push. |
 | PEC3 | Rediseño de la experiencia de usuario, navegación inferior, nueva pantalla Explorar, simplificación de la publicación y selección manual de ubicación. |
-| PEC4 | Moderación preventiva de imágenes, endpoints de escritura, rate limiting y restricciones RLS preparadas. |
+| PEC4 | Moderación preventiva de imágenes, endpoints de escritura, rate limiting, restricciones RLS, accesibilidad del mapa, optimización de miniaturas y validación móvil. |
 
 El histórico de cambios se recoge en:
 
@@ -461,11 +464,11 @@ El histórico de cambios se recoge en:
 
 ## Estado del proyecto
 
-Versión académica PEC4 en desarrollo (18/12/2026). Los cambios de seguridad se han validado localmente; el despliegue y el cierre de políticas de producción siguen pendientes.
+Versión académica final PEC4. Cierre funcional y despliegue en producción: 28/12/2026, rama `main`, commit de referencia funcional `cecf508`. Las restricciones de escritura directa se han incorporado al entorno existente.
 
 La aplicación dispone de un prototipo funcional que permite publicar, consultar y localizar objetos reutilizables, así como configurar alertas geográficas y recibir notificaciones.
 
-El proyecto se encuentra en fase de desarrollo y validación académica.
+El desarrollo funcional del TFG se considera cerrado dentro del alcance académico.
 
 ## Limitaciones actuales
 
@@ -475,10 +478,10 @@ El proyecto se encuentra en fase de desarrollo y validación académica.
 - Moderación automática limitada a fotografías, susceptible de errores de clasificación y dependiente de un servicio externo.
 - Rate limiting por IP: redes compartidas pueden compartir cuota y las ventanas fijas permiten ráfagas en sus límites. No impide todos los abusos ni autentica al autor de una retirada.
 - Ausencia de un sistema de edición de avisos.
-- Validación formal con usuarios pendiente.
+- Nueva evaluación formal con usuarios sobre la versión final pendiente.
 - Evaluación del impacto ambiental y social pendiente.
 - Validación de la instalación completa en una nueva instancia de Supabase pendiente.
-- Revisión de permisos de tablas, actualización de avisos y restricciones de Storage pendiente (véase [manual de Supabase](supabase/README.md)).
+- Revisión adicional de permisos de tablas y restricciones de tamaño y MIME de Storage pendiente (véase [manual de Supabase](supabase/README.md)).
 
 ## Futuras mejoras
 

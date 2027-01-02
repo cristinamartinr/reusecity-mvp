@@ -6,6 +6,46 @@ del Trabajo de Fin de Grado (TFG).
 
 ---
 
+## v0.4 — TFG PEC4: entrega final
+
+Cierre funcional: 28/12/2026. Rama `main`, commit de referencia funcional `cecf508`, despliegue en Netlify.
+
+### Moderación y seguridad
+
+- Publicación y retirada gestionadas mediante endpoints de servidor.
+- Normalización JPEG mediante Sharp y moderación preventiva con `omni-moderation-latest` antes del almacenamiento.
+- Bloqueo preventivo ante rechazo o fallo del servicio de moderación.
+- Restricción de las escrituras directas públicas mediante RLS.
+- Control de peticiones mediante identificadores HMAC-SHA256: cinco intentos de publicación y diez de retirada por ventana de diez minutos.
+- Actualización de las normas de uso y privacidad y de los scripts de instalación y migración.
+
+### Accesibilidad y rendimiento
+
+- Ampliación de marcadores y controles interactivos, mejora del foco y textos alternativos.
+- Traslado de los controles de zoom fuera del mapa (INC-PEC4-01).
+- Lighthouse: accesibilidad del mapa de 96 a 100 puntos en la evaluación automática móvil.
+- Optimización de miniaturas con Next.js Image y reserva de espacios durante la carga.
+- Lighthouse: rendimiento de Explorar de 40 a 68 puntos; transferencia de 16,38 MiB a 607 KiB y CLS de 0,617 a 0.
+- Se conserva la primera alternativa de optimización; la segunda obtuvo 67 puntos.
+
+### Validación y despliegue
+
+- Pruebas de moderación, restricciones de escritura, retirada y control de peticiones.
+- Validación funcional en Safari sobre iOS real y acceso desde la pantalla de inicio.
+- Compilación de producción correcta con Next.js 16.4.6.
+- Integración mediante dos pull requests: seguridad y moderación (22/12/2026), accesibilidad y rendimiento (28/12/2026).
+- Comprobaciones básicas posteriores al despliegue final.
+
+### Limitaciones pendientes
+
+- Nueva evaluación formal con usuarios, piloto de barrio y medición de impacto.
+- Ampliación de compatibilidad HEIC, navegadores y dispositivos; validación específica de Web Push en iOS.
+- Auditoría integral de seguridad y accesibilidad, revisión de rendimiento y validación de instalación independiente.
+
+Véase [TEST.md](TEST.md) para el registro de pruebas.
+
+---
+
 ## v0.3 — TFG PEC3: mejoras de experiencia de usuario
 
 Fecha de despliegue en producción: 30/11/2026.

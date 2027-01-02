@@ -140,6 +140,6 @@ Durante la revisión de la configuración se han identificado algunos aspectos s
 - Restricción de los permisos de las tablas siguiendo el principio de mínimo privilegio.
 - Configuración de restricciones de tamaño y tipos de archivo en Storage.
 
-Se conservan los permisos de tabla anteriores fuera del control de contadores. El esquema PEC4 elimina las tres políticas públicas de escritura indicadas, pero la migración de seguridad sobre producción todavía no se ha aplicado. La limpieza de contadores está programada, pendiente de verificar su ejecución efectiva.
+Se conservan los permisos de tabla anteriores fuera del control de contadores. El esquema PEC4 elimina las tres políticas públicas de escritura indicadas, y la migración de seguridad se ha aplicado en el entorno existente. La limpieza de contadores está programada, pendiente de verificar su ejecución efectiva.
 
 Aunque la aplicación se encuentra desplegada y se han realizado pruebas funcionales sobre el entorno existente, la ejecución completa del procedimiento de instalación en una nueva instancia de Supabase queda pendiente de validación.
